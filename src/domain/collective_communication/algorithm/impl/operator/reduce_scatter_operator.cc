@@ -397,7 +397,15 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
                 if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
                     algName = "ReduceScatterFastDoubleRingFor91093Executor";
                 } else {
-                    algName = "AlignedReduceScatterDoubleRingFor91093Executor";
+                    // zzudongxiang/add/start: 添加v2版本的DoubleRing算法
+                    const char* hcclDoubleRingV2Enable = getenv("HCCL_DOUBLE_RING_V2_ENABLE");
+                    bool isDoubleRingV2Enable = hcclDoubleRingV2Enable != nullptr && atoi(hcclDoubleRingV2Enable) == 1;
+                    if (isDoubleRingV2Enable) {
+                        algName = "AlignedReduceScatterDoubleRingv2For91093Executor";
+                    } else {
+                        algName = "AlignedReduceScatterDoubleRingFor91093Executor";
+                    }
+                    // zzudongxiang/add/end
                 }
             }
         } else {

@@ -161,6 +161,10 @@ enum TemplateType {
     TEMPLATE_REDUCESCATTER_PLANT_LOCAL_REDUCE = 95, // ReduceScatterPlantLocalReduce RS规约保序单机
     TEMPLATE_REDUCESCATTER_PLANT_LOCAL_REDUCE_COMBINE = 96, // ReduceScatterPlantLocalReduceCombine RS规约保序跨机
 
+    // zzudongxiang/add/start: 添加v2版本的DoubleRing算法
+    TEMPLATE_REDUCESCATTER_DB_RING_V2 = 97,             // AlignedReduceScatterDoubleRingV2
+    // zzudongxiang/add/end
+
     TEMPLATE_NATIVE_MAX_NUM,                        // 内置template最大值
 
     TEMPLATE_CUSTOM_BEGIN = 1000,                   // 用户自定义template起始值

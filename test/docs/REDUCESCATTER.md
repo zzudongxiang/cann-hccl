@@ -5,16 +5,12 @@
 ```cpp
 // src/.../algorithm/impl/operator/reduce_scatter_operator.cc
 // 只有在原始的选择逻辑选择到DoubleRing时才会根据环境变量切换到V2版本
-if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
-    algName = "ReduceScatterFastDoubleRingFor91093Executor";
+const char* hcclDoubleRingV2Enable = getenv("HCCL_DOUBLE_RING_V2_ENABLE");
+bool isDoubleRingV2Enable = hcclDoubleRingV2Enable != nullptr && atoi(hcclDoubleRingV2Enable) == 1;
+if (isDoubleRingV2Enable) {
+    algName = "AlignedReduceScatterDoubleRingv2For91093Executor";
 } else {
-    const char* hcclDoubleRingV2Enable = getenv("HCCL_DOUBLE_RING_V2_ENABLE");
-    bool isDoubleRingV2Enable = hcclDoubleRingV2Enable != nullptr && atoi(hcclDoubleRingV2Enable) == 1;
-    if (isDoubleRingV2Enable) {
-        algName = "AlignedReduceScatterDoubleRingv2For91093Executor";
-    } else {
-        algName = "AlignedReduceScatterDoubleRingFor91093Executor";
-    }
+    algName = "AlignedReduceScatterDoubleRingFor91093Executor";
 }
 ```
 
@@ -22,13 +18,13 @@ if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
 
 |文件路径|修改类型|说明|
 |---|:---:|---|
-|src/.../algorithm/impl/operator/reduce_scatter_operator.cc|modify|添加对DoubleRingV2的算法选择逻辑|
-|src/.../algorithm/base/executor/temp_reduce_scatter/CMakeLists.txt|modify|将新增文件添加到编译列表中|
-|src/.../algorithm/impl/coll_executor/coll_reduce_scatter/CMakeLists.txt|modify|将新增文件添加到编译列表中|
-|src/.../algorithm/base/inc/aligned_reduce_scatter_double_ring_v2_pub.h|add|DoubleRingV2的底层实现方法的头文件|
-|src/.../algorithm/impl/legacy/executor_impl.h|modify|引入DoubleRingV2的头文件|
-|src/.../algorithm/base/executor/temp_reduce_scatter/aligned_reduce_scatter_double_ring_v2.cc/h|add|DoubleRingV2的算法实现|
 |src/.../algorithm/impl/coll_executor/coll_reduce_scatter/coll_aligned_reduce_scatter_double_ring_v2_for_910_93_executor.cc/h|add|DoubleRingV2的算法实现|
+|src/.../algorithm/base/executor/temp_reduce_scatter/aligned_reduce_scatter_double_ring_v2.cc/h |add    |DoubleRingV2的算法实现|
+|src/.../algorithm/base/inc/aligned_reduce_scatter_double_ring_v2_pub.h                         |add    |DoubleRingV2的底层实现方法的头文件|
+|src/.../algorithm/impl/operator/reduce_scatter_operator.cc                                     |modify |添加对DoubleRingV2的算法选择逻辑|
+|src/.../algorithm/base/alg_template/alg_template_base_pub.h                                    |modify |引入DoubleRingV2的头文件|
+|src/.../algorithm/base/executor/temp_reduce_scatter/CMakeLists.txt                             |modify |将新增文件添加到编译列表中|
+|src/.../algorithm/impl/coll_executor/coll_reduce_scatter/CMakeLists.txt                        |modify |将新增文件添加到编译列表中|
 
 ## ALGORITHM
 
