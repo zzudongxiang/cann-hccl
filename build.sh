@@ -57,7 +57,9 @@ function cmake_config()
 {
     local extra_option="$1"
     log "Info: cmake config ${CUSTOM_OPTION} ${extra_option} ."
-    cmake ..  ${CUSTOM_OPTION} ${extra_option}
+    # zzudongxiang/debug/begin: 适配clangd功能, 输出编译信息
+    cmake .. ${CUSTOM_OPTION} ${extra_option} -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    # zzudongxiang/debug/end
 }
 
 function build()
@@ -75,6 +77,12 @@ function build_test() {
     cmake_config
     build all
 }
+
+# zzudongxiang/debug/begin: 添加nlohmann_include路径
+TEST="all"
+third_party_nlohmann_path="${CURRENT_DIR}/nlohmann_include"
+export LD_LIBRARY_PATH=${HOME}/Ascend/ascend-toolkit/latest/fwkacllib/lib64:${LD_LIBRARY_PATH}
+# zzudongxiang/debug/end
 
 while [[ $# -gt 0 ]]; do
     case $1 in

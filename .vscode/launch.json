@@ -1,0 +1,54 @@
+{
+    // 使用 IntelliSense 了解相关属性。 
+    // 悬停以查看现有属性的描述。
+    // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "gdb hccl-test",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/test/build/bin/gdb_reducescatter",
+            "args": [],
+            "MIMode": "gdb",
+            "stopAtEntry": true,
+            "externalConsole": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [
+                {
+                    "name": "HCCL_OP_EXPANSION_MODE",
+                    "value": "HOST"
+                },
+                {
+                    "name": "HCCL_DOUBLE_RING_V2_ENABLE",
+                    "value": "1"
+                },
+                {
+                    "name": "ASCEND_GLOBAL_LOG_LEVEL",
+                    "value": "4"
+                },
+                {
+                    "name": "ASCEND_SLOG_PRINT_TO_STDOUT",
+                    "value": "0"
+                },
+                {
+                    "name": "HCCL_BUFFSIZE",
+                    "value": "2048"
+                }
+            ],
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Set Disassembly Flavor to Intel",
+                    "text": "-gdb-set disassembly-flavor intel",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": "build_hccl_test"
+        }
+    ]
+}

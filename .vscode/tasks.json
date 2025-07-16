@@ -1,0 +1,46 @@
+{
+    "tasks": [
+        {
+            "type": "shell",
+            "label": "build_mkdir",
+            "command": "mkdir -p build",
+            "options": {
+                "cwd": "${workspaceFolder}/test"
+            },
+        },
+        {
+            "type": "cppbuild",
+            "label": "build_cmake",
+            "command": "cmake",
+            "args": [
+                "-DUSE_CANN_HCCL=OFF",
+                "-DCMAKE_BUILD_TYPE=Debug",
+                "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                "..",
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/test/build"
+            },
+        },
+        {
+            "type": "shell",
+            "label": "build_make",
+            "command": "make",
+            "args": [
+                "-j$(nproc)"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/test/build"
+            },
+        },
+        {
+            "label": "build_hccl_test",
+            "dependsOn": [
+                "build_mkdir",
+                "build_cmake",
+                "build_make"
+            ]
+        },
+    ],
+    "version": "2.0.0"
+}

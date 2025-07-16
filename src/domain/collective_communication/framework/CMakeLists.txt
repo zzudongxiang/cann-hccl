@@ -100,9 +100,12 @@ target_compile_options(hccl PRIVATE
     -fno-common
     -fno-strict-aliasing
     -pipe
-    -O3
+    # zzudongxiang/debug/begin: 打开编译调试选项
+    -Wno-braced-scalar-init
     -std=c++14
-    -fstack-protector-all
+    -O0
+    -g
+    # zzudongxiang/debug/end
 )
 
 target_link_options(hccl PRIVATE
