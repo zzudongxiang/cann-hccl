@@ -20,11 +20,17 @@ if (isDoubleRingV2Enable) {
 |---|:---:|---|
 |src/.../algorithm/impl/coll_executor/coll_reduce_scatter/coll_aligned_reduce_scatter_double_ring_v2_for_910_93_executor.cc/h|add|DoubleRingV2的算法实现|
 |src/.../algorithm/base/executor/temp_reduce_scatter/aligned_reduce_scatter_double_ring_v2.cc/h |add    |DoubleRingV2的算法实现|
+|src/.../algorithm/base/communicator/calc_double_ring_v2_transport_req.cc/h                     |add    |根据拓扑计算建链的需求|
 |src/.../algorithm/base/inc/aligned_reduce_scatter_double_ring_v2_pub.h                         |add    |DoubleRingV2的底层实现方法的头文件|
+|src/.../algorithm/base/inc/calc_double_ring_v2_transport_req_pub.h                             |add    |根据拓扑计算建链的需求的头文件|
 |src/.../algorithm/impl/operator/reduce_scatter_operator.cc                                     |modify |添加对DoubleRingV2的算法选择逻辑|
+|src/.../algorithm/impl/topo_matcher.cc                                                         |modify |添加根据拓扑结构计算建链需求的逻辑|
 |src/.../algorithm/base/alg_template/alg_template_base_pub.h                                    |modify |引入DoubleRingV2的头文件|
-|src/.../algorithm/base/executor/temp_reduce_scatter/CMakeLists.txt                             |modify |将新增文件添加到编译列表中|
+|src/.../algorithm/base/communicator/comm_utils.h                                               |modify |引入特定拓扑建链需求的枚举值|
+|src/.../algorithm/base/inc/calc_impl.h                                                         |modify |引入根据拓扑计算建链的需求的头文件|
 |src/.../algorithm/impl/coll_executor/coll_reduce_scatter/CMakeLists.txt                        |modify |将新增文件添加到编译列表中|
+|src/.../algorithm/base/executor/temp_reduce_scatter/CMakeLists.txt                             |modify |将新增文件添加到编译列表中|
+|src/.../algorithm/base/communicator/CMakeLists.txt                                             |modify |将新增文件添加到编译列表中|
 
 ## ALGORITHM
 

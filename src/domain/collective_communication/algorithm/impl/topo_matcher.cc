@@ -125,6 +125,13 @@ HcclResult TopoMatcher::CalcCommPlaneInfo(const std::string &tag, const CommPara
                 isBridgeVector_, userRank_));
             break;
         }
+        // zzudongxiang/add/start: 添加链路计算的实现
+        case CommType::COMM_TAG_DOUBLE_RING_V2: {
+            calcTransportReq.reset(new (std::nothrow) CalcDoubleRingV2TransportReq(CommPlaneVector_[commParaInfo.commPlane],
+                isBridgeVector_, userRank_));
+            break;
+        }
+        // zzudongxiang/add/end
         default: {
             HCCL_ERROR("[Calc][CommPlane]commType[%d] is invalid", commParaInfo.commType);
             return HCCL_E_PARA;

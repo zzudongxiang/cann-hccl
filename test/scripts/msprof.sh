@@ -41,6 +41,7 @@ export HCCL_TEST_USE_DEVS=${HCCL_TEST_USE_DEVS:-0,1,2,3,4,5,6,7}
 RUN_TYPE=${1:-"gdb"}
 RUN_MODULE=${2:-"p2p"}
 source ${ROOT_DIR}/scripts/modules.sh
+export LD_LIBRARY_PATH=${HOME}/Ascend/ascend-toolkit/latest/fwkacllib/lib64:${LD_LIBRARY_PATH}
 
 # 设置运行参数
 mkdir -p ${ROOT_DIR}/log

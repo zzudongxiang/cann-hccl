@@ -51,6 +51,9 @@ enum class CommType {
     COMM_TAG_P2P,
     COMM_TAG_PARTIAL_MESH_COMBINED,
     COMM_TAG_HCCS_PLUS_SIO,
+// zzudongxiang/add/start: 添加链路计算的实现
+    COMM_TAG_DOUBLE_RING_V2,
+// zzudongxiang/add/end
     COMM_TAG_MAX,
 };
 

@@ -13,7 +13,7 @@ void TaskThread(uint32_t rank_id, int32_t device_id, HcclComm comm) {
 
     ACLRT(aclrtMalloc(&hbmBuf, DATA_SIZE, ACL_MEM_MALLOC_HUGE_FIRST));
 
-    HCCL_LOG_INFO("rank:" << rank_id << " hbmBuf" << hbmBuf);
+    HCCL_LOG_INFO("rank:" << rank_id << " hbmBuf:" << hbmBuf);
     if (rank_id == 0) {
         ACLRT(HcclSend(hbmBuf, DATA_SIZE, HCCL_DATA_TYPE_UINT8, 1, comm, stream));
     } else {

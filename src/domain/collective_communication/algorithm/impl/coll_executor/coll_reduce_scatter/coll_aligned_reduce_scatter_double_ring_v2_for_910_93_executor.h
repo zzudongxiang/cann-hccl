@@ -13,6 +13,20 @@ class CollAlignedReduceScatterDoubleRingv2For91093Executor : public CollReduceSc
 
    private:
     HcclResult KernelRun(OpParam const &param, ExecMem &execMem) override;
+
+   protected:
+    HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport> &opTransport) override;
+    HcclResult CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType);
+    HcclResult CalcLevel0CommInfo(                        //
+        TransportMemType inputType,                       //
+        TransportMemType outputType,                      //
+        std::vector<LevelNSubCommTransport> &opTransport  //
+        ) override;
+    HcclResult CalcLevel2CommInfo(                        //
+        TransportMemType inputType,                       //
+        TransportMemType outputType,                      //
+        std::vector<LevelNSubCommTransport> &opTransport  //
+        ) override;
 };
 
 }  // namespace hccl

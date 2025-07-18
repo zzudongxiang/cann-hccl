@@ -22,6 +22,9 @@
 #include "calc_ring_transport_req_pub.h"
 #include "calc_nb_transport_req.h"
 #include "calc_hccs_plus_sio_transport_req_pub.h"
+// zzudongxiang/add/start: 添加链路计算的实现
+#include "calc_double_ring_v2_transport_req_pub.h"
+// zzudongxiang/add/end
 
 namespace hccl {
 }
