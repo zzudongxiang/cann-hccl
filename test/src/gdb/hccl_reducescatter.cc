@@ -1,7 +1,7 @@
 #include "common.h"
 
-#define DATA_SIZE (1UL * GB)
-int32_t devices[] = {0, 1, 2, 3};
+#define DATA_SIZE (2UL * GB)
+int32_t devices[] = {0, 1, 2, 3, 4, 5, 6, 7};
 int32_t rank_size = sizeof(devices) / sizeof(devices[0]);
 
 void TaskThread(uint32_t rank_id, int32_t device_id, HcclComm comm) {
@@ -14,11 +14,11 @@ void TaskThread(uint32_t rank_id, int32_t device_id, HcclComm comm) {
 
     // 为每个rank分配发送和接收缓冲区
     // sendBuf 大小为 DATA_SIZE * RANK_SIZE，recvBuf 大小为 DATA_SIZE
-    ACLRT(aclrtMalloc(&sendBuf, DATA_SIZE * rank_size, ACL_MEM_MALLOC_HUGE_FIRST));
-    ACLRT(aclrtMalloc(&recvBuf, DATA_SIZE, ACL_MEM_MALLOC_HUGE_FIRST));
+    ACLRT(aclrtMalloc(&sendBuf, DATA_SIZE, ACL_MEM_MALLOC_HUGE_FIRST));
+    ACLRT(aclrtMalloc(&recvBuf, DATA_SIZE / rank_size, ACL_MEM_MALLOC_HUGE_FIRST));
 
-    HCCL_LOG_INFO("rank:" << rank_id << " sendBuf:" << sendBuf << " recvBuf:" << recvBuf);
-    ACLRT(HcclReduceScatter(sendBuf, recvBuf, DATA_SIZE, HCCL_DATA_TYPE_INT8, HCCL_REDUCE_SUM, comm, stream));
+    HCCL_LOG_INFO("rank:" << rank_id << " sendBuf:" << sendBuf << " size:" << DATA_SIZE * rank_size << " recvBuf:" << recvBuf << " size:" << DATA_SIZE);
+    ACLRT(HcclReduceScatter(sendBuf, recvBuf, DATA_SIZE / rank_size, HCCL_DATA_TYPE_INT8, HCCL_REDUCE_SUM, comm, stream));
     ACLRT(aclrtSynchronizeStream(stream));
     HCCL_LOG_INFO("rank:" << rank_id << " done");
 

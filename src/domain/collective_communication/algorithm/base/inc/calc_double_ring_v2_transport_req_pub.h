@@ -3,9 +3,15 @@
 #include "calc_transport_req_base.h"
 
 namespace hccl {
+#define DOUBLE_RING_V2_MIN_RANK_SIZE 4
+#define DOUBLE_RING_V2_HCCS_NEXT_RANK 0
+#define DOUBLE_RING_V2_HCCS_PREV_RANK 1
+#define DOUBLE_RING_V2_HCCS_PEER_RANK 2
+#define DOUBLE_RING_V2_SIO_PEER_RANK 3
+
 class CalcDoubleRingV2TransportReq : public CalcTransportReqBase {
    public:
-    explicit CalcDoubleRingV2TransportReq(                          //
+    explicit CalcDoubleRingV2TransportReq(                  //
         std::vector<std::vector<u32>> &subCommPlaneVector,  //
         std::vector<bool> &isBridgeVector,                  //
         u32 userRank                                        //

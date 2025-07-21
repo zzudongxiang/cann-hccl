@@ -22,6 +22,11 @@ class CollAlignedReduceScatterDoubleRingv2For91093Executor : public CollReduceSc
         TransportMemType outputType,                      //
         std::vector<LevelNSubCommTransport> &opTransport  //
         ) override;
+    HcclResult CalcLevel1CommInfo(                        //
+        TransportMemType inputType,                       //
+        TransportMemType outputType,                      //
+        std::vector<LevelNSubCommTransport> &opTransport  //
+        ) override;
     HcclResult CalcLevel2CommInfo(                        //
         TransportMemType inputType,                       //
         TransportMemType outputType,                      //

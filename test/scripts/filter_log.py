@@ -33,9 +33,12 @@ class logObject:
 
     def get_time(self, time):
         time_slice = re.split(r'\-|\.|\:', time)
-        date = f"{time_slice[0]}-{time_slice[1]}-{time_slice[2]}"
-        time = f"{time_slice[3]}:{time_slice[4]}:{time_slice[5]}.{time_slice[6]}{time_slice[7]}"
-        return f"{date} {time}"
+        if len(time_slice) == 8:
+            date = f"{time_slice[0]}-{time_slice[1]}-{time_slice[2]}"
+            time = f"{time_slice[3]}:{time_slice[4]}:{time_slice[5]}.{time_slice[6]}{time_slice[7]}"
+            return f"{date} {time}"
+        else:
+            return time
 
     def get_type(self, type):
         if type == "ERROR":
