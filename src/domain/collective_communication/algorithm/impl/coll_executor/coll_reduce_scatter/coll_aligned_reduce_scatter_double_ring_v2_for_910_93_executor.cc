@@ -14,6 +14,7 @@ CollAlignedReduceScatterDoubleRingv2For91093Executor::CollAlignedReduceScatterDo
         DMAReduceFlag_                                                  //
     );
 }
+
 HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpParam const& param, ExecMem& execMem) {
     HcclResult ret = HCCL_SUCCESS;
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0));
@@ -41,8 +42,8 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     HCCL_DEBUG(                                                                                       //
         "zzudongxiang param.inputPtr[%p] param.inputSize[%u] execMem.count[%u] param.outputPtr[%p] "  //
         "param.outputSize[%u] dataTypeSize[%u] param.reduceType[%d]",                                 //
-        param.inputPtr, param.inputSize, execMem.count, param.outputPtr, param.outputSize, dataTypeSize,
-        param.reduceType  //
+        param.inputPtr, param.inputSize, execMem.count,                                               //
+        param.outputPtr, param.outputSize, dataTypeSize, param.reduceType                             //
     );
 
     // 构建算法执行模板
@@ -53,12 +54,47 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     CHK_SMART_PTR_NULL(tempAlg);
 
     // 准备算法执行模板的参数
-    ret = tempAlg->Prepare(                //
-        execMem.inputMem,                  //
-        execMem.outputMem,                 //
-        execMem.count,                     //
-        param.DataDes.dataType,            //
-        const_cast<Stream&>(param.stream)  //
+    auto retryStatus = algOpContext_.opRetryHandler.inPlaceSupportRetryStatus;
+    bool retryEnable = algOpContext_.opRetryHandler.retryEnable;
+    bool retryAllowNoDMAReduce1 = retryStatus == InplaceSupportRetryStatus::RETRY_1_ALLOW_NO_DMA_REDUCE_CASE1;
+    bool retryAllowNoDMAReduce2 = retryStatus == InplaceSupportRetryStatus::RETRY_1_ALLOW_NO_DMA_REDUCE_CASE2;
+    bool disableDMAReduce = retryEnable && (retryAllowNoDMAReduce1 || retryAllowNoDMAReduce2);
+    u64 reduceAttr = GetReduceAttr(execMem.inputMem, execMem.outputMem, param.DataDes.dataType, param.reduceType);
+    HcomCollOpInfo opInfo = {
+        "",                        //
+        execMem.inputPtr,          //
+        execMem.outputPtr,         //
+        param.DataDes.count,       //
+        param.DataDes.dataType,    //
+        param.root,                //
+        param.reduceType,          //
+        param.DataDes.strideCount  //
+    };
+    HcomCollOpInfo* opInfoPtr = &opInfo;
+    std::vector<std::vector<Slice>> multRingsSliceZero;
+    std::vector<std::vector<u32>> rankOrders;
+    std::vector<std::vector<Slice>> userMemInputSlicesOfDoubleRing;
+
+    ret = tempAlg->Prepare(                 //
+        execMem.inputMem,                   //
+        execMem.outputMem,                  //
+        execMem.scratchMem,                 //
+        execMem.count,                      //
+        param.DataDes.dataType,             //
+        const_cast<Stream&>(param.stream),  //
+        multRingsSliceZero,                 //
+        param.reduceType,                   //
+        0,                                  // root
+        0,                                  // baseOffset
+        disableDMAReduce,                   //
+        reduceAttr,                         //
+        opInfoPtr,                          //
+        topoAttr_.userRank,                 //
+        algResResp_->slaveStreams,          //
+        algResResp_->notifiesMain,          //
+        algResResp_->notifiesAux,           //
+        rankOrders,                         //
+        userMemInputSlicesOfDoubleRing      //
     );
     CHK_PRT_RET(                                                                               //
         ret != HCCL_SUCCESS,                                                                   //
@@ -121,31 +157,12 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
 HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcCommInfo(  //
     std::vector<LevelNSubCommTransport>& opTransport                            //
 ) {
-    TransportMemType inputType = TransportMemType::RESERVED;
-    TransportMemType outputType = TransportMemType::RESERVED;
-    CHK_RET(CalcTransportMemType(inputType, outputType));
+    // 使用InPlace的操作, 所以不再使用CCLBuffer, 但是原始使用CCLBuffer仍然会保留申请的过程
+    TransportMemType inputType = TransportMemType::PARAM_INPUT;
+    TransportMemType outputType = TransportMemType::PARAM_OUTPUT;
     CHK_RET(CalcLevel0CommInfo(inputType, outputType, opTransport));  // Level0/单节点内: 采用DoubleRingV2拓扑建链
     CHK_RET(CalcLevel1CommInfo(inputType, outputType, opTransport));  // Level1/超节点内: 采用Ring拓扑建链
     CHK_RET(CalcLevel2CommInfo(inputType, outputType, opTransport));  // Level2/超节点间: 采用Ring拓扑建链
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcTransportMemType(  //
-    TransportMemType& inputType,                                                        //
-    TransportMemType& outputType                                                        //
-) {
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
-        inputType = TransportMemType::CCL_INPUT;
-        outputType = scratchMemFlag_ ? TransportMemType::SCRATCH : TransportMemType::CCL_OUTPUT;
-    } else {
-        inputType = TransportMemType::PARAM_INPUT;
-        outputType = scratchMemFlag_ ? TransportMemType::SCRATCH : TransportMemType::PARAM_OUTPUT;
-    }
-    HCCL_INFO(                                                                          //
-        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][CalcTransportMemType]"  //
-        "tag[%s] inputType[%d], outputType[%d]",                                        //
-        tag_.c_str(), inputType, outputType                                             //
-    );
     return HCCL_SUCCESS;
 }
 

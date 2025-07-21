@@ -17,7 +17,7 @@ void TaskThread(uint32_t rank_id, int32_t device_id, HcclComm comm) {
     ACLRT(aclrtMalloc(&sendBuf, DATA_SIZE, ACL_MEM_MALLOC_HUGE_FIRST));
     ACLRT(aclrtMalloc(&recvBuf, DATA_SIZE / rank_size, ACL_MEM_MALLOC_HUGE_FIRST));
 
-    HCCL_LOG_INFO("rank:" << rank_id << " sendBuf:" << sendBuf << " size:" << DATA_SIZE * rank_size << " recvBuf:" << recvBuf << " size:" << DATA_SIZE);
+    HCCL_LOG_INFO("rank:" << rank_id << " sendBuf:" << sendBuf << " size:" << DATA_SIZE << " recvBuf:" << recvBuf << " size:" << DATA_SIZE / rank_size);
     ACLRT(HcclReduceScatter(sendBuf, recvBuf, DATA_SIZE / rank_size, HCCL_DATA_TYPE_INT8, HCCL_REDUCE_SUM, comm, stream));
     ACLRT(aclrtSynchronizeStream(stream));
     HCCL_LOG_INFO("rank:" << rank_id << " done");
