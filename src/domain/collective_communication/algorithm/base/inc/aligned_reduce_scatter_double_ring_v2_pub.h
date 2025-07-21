@@ -37,7 +37,6 @@ class AlignedReduceScatterDoubleRingv2 : public AlgTemplateBase {
 
     HcclResult CheckParameters(const u32 rank, const u32 rankSize, std::vector<LINK> const &links);
 
-    HcclResult GetActiveSubstreamNum(u32 &activeSubstreamNum);
     HcclResult ExecEmptyTasks();
     HcclResult MainRecordSub();
     HcclResult SubWaitMain();
@@ -46,6 +45,7 @@ class AlignedReduceScatterDoubleRingv2 : public AlgTemplateBase {
 
     u32 userRank_;
     u64 reduceAttr_;
+    u32 activeSubstreamNum_;
     HcomCollOpInfo const *opInfo_{nullptr};
 
     std::vector<Stream> subStreams_;

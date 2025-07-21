@@ -19,21 +19,6 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     HcclResult ret = HCCL_SUCCESS;
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0));
     SubCommInfo level0RingCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
-    // 检查链路资源是否准备就绪
-    for (auto& opCommTransport : algResResp_->opTransportResponse) {
-        u32 planeId = 0;
-        for (auto& transport : opCommTransport) {
-            for (u32 i = 0; i < transport.links.size(); i++) {
-                if (transport.status[i] == TransportStatus::READY) {
-                    HCCL_INFO(                                                                              //
-                        "[zzudongxiang]userRank[%u], linkType[%d], planeId[%d], linkIndex[%d]",             //
-                        transport.links[i]->GetRemoteRank(), transport.links[i]->GetLinkType(), planeId, i  //
-                    );
-                }
-            }
-            planeId++;
-        }
-    }
     // 检查对数据切片是否正确
     // sendBuff: param.inputPtr and param.inputSize / 2GB
     // recvBuff: param.outputPtr and param.outputSize / 256MB

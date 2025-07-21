@@ -35,6 +35,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::Prepare(                      //
     subSignals_ = subSignals;
     mainSignals_ = mainSignals;
     reduceAttr_ = reduceAttrBitMap;
+    activeSubstreamNum_ = subStreams_.size();
     return AlgTemplateBase::Prepare(  //
         inputMem,                     //
         outputMem,                    //
@@ -66,11 +67,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunAsync(  //
     // TODO: TEST
     LINK hccsNext = links[DOUBLE_RING_V2_HCCS_NEXT_RANK];
     LINK hccsPrev = links[DOUBLE_RING_V2_HCCS_PREV_RANK];
-    LINK hccsPeer = links[DOUBLE_RING_V2_HCCS_PEER_RANK];
     LINK sioPeer = links[DOUBLE_RING_V2_SIO_PEER_RANK];
-
-    CHK_RET(hccsNext->TxAck(stream_));
-    CHK_RET(hccsPrev->RxAck(subStreams_[0]));
 
     HCCL_DEBUG(                                                                        //
         "[zzudongxiang]dispatcher_[%p], inputMem_[%p], outputMem_[%p], stream_[%p], "  //
@@ -98,12 +95,12 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunAsync(  //
     DeviceMem remoteMem(static_cast<s8 *>(remoteMemPtr), remoteMemSize);
     // TODO: DataCopy Demo
     // CHK_RET(HcclD2DMemcpyAsync(     //
-    //     dispatcher_,                //
-    //     remoteMem,                  //
-    //     inputMem_,                  //
-    //     stream_,                    //
-    //     hccsNext->GetRemoteRank(),  //
-    //     hccsNext->GetLinkType()     //
+    //     dispatcher_,                // HcclDispatcher dispatcherPtr
+    //     remoteMem,                  // hccl::DeviceMem &dst
+    //     inputMem_,                  // const hccl::DeviceMem &src
+    //     stream_,                    // hccl::Stream &stream
+    //     hccsNext->GetRemoteRank(),  // u32 remoteUserRank
+    //     hccsNext->GetLinkType()     // hccl::LinkType inLinkType
     //     ));
 
     // TODO: ReduceOp Demo
@@ -122,9 +119,6 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunAsync(  //
     CHK_RET(AlgTemplateBase::ExecEmptyTask(inputMem_, outputMem_, stream_, dispatcher_));
     CHK_RET(ExecEmptyTasks());
 
-    CHK_RET(hccsPrev->TxDataSignal(subStreams_[0]));
-    CHK_RET(hccsNext->RxDataSignal(stream_));
-
     CHK_RET(SubRecordMain());  // 从流通知主流完成
     CHK_RET(MainWaitSub());    // 主流等待从流通知
 
@@ -139,50 +133,67 @@ HcclResult AlignedReduceScatterDoubleRingv2::CheckParameters(  //
     std::vector<LINK> const &links                             //
 ) {
     // 检查链路资源是否准备就绪
-    if (links.size() < DOUBLE_RING_V2_MIN_RANK_SIZE) {
-        HCCL_ERROR("[AlignedReduceScatterDoubleRingv2] links size is less than DOUBLE_RING_V2_MIN_RANK_SIZE");
+    if (links.size() < DOUBLE_RING_V2_MIN_LINK_NUMS) {
+        HCCL_ERROR("[AlignedReduceScatterDoubleRingv2] links size is less than DOUBLE_RING_V2_MIN_LINK_NUMS");
         return HCCL_E_PARA;
     }
-    return HCCL_SUCCESS;
-}
-
-HcclResult AlignedReduceScatterDoubleRingv2::GetActiveSubstreamNum(u32 &activeSubstreamNum) {
-    activeSubstreamNum = subStreams_.size();
-    if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && disableDMAReduce_) {
-        if (subStreams_.size() <= 2) {
-            HCCL_ERROR(                                                                                   //
-                "[AlignedReduceScatterDoubleRingv2][GetActiveSubstreamNum]subStreams_.size()[%zu] <= 2",  //
-                subStreams_.size()                                                                        //
-            );
-            return HCCL_E_PARA;
-        }
-        activeSubstreamNum = subStreams_.size() - 2;
+    for (auto &link : links) {                                      //
+        HCCL_DEBUG(                                                 //
+            "[AlignedReduceScatterDoubleRingv2]"                    //
+            "link[%p] remoteRank[%u] linkType[%u]",                 //
+            link.get(), link->GetRemoteRank(), link->GetLinkType()  //
+        );
     }
+
+    // 检查子流不能为空
+    for (auto &s : subStreams_) {
+        CHK_PTR_NULL(s.ptr());
+    }
+
+    // 检查子流的数量是否大于2, 一个主流用于奇数环与偶数环之间的同步，两个从流用于双环的收发
+    // TODO: 检查是否需要将流的申请需求改为2, 现在的结果是3
+    CHK_PRT_RET(                                                                             //
+        activeSubstreamNum_ <= 2,                                                            //
+        HCCL_ERROR("[AlignedReduceScatterDoubleRingv2] activeSubstreamNum is less than 2"),  //
+        HCCL_E_PARA                                                                          //
+    );
+    CHK_PRT_RET(                                                                                             //
+        mainSignals_.size() != activeSubstreamNum_,                                                          //
+        HCCL_ERROR("[AlignedReduceScatterDoubleRingv2] mainSignals.size() is not %u", activeSubstreamNum_),  //
+        HCCL_E_PARA                                                                                          //
+    );
+    CHK_PRT_RET(                                                                                            //
+        subSignals_.size() != activeSubstreamNum_,                                                          //
+        HCCL_ERROR("[AlignedReduceScatterDoubleRingv2] subSignals.size() is not %u", activeSubstreamNum_),  //
+        HCCL_E_PARA                                                                                         //
+    );
+    for (auto &s : subStreams_) {
+        CHK_PTR_NULL(s.ptr());
+    }
+    HCCL_DEBUG(                                                                                        //
+        "[AlignedReduceScatterDoubleRingv2] activeSubstreamNum[%u] mainSignals[%zu] subSignals[%zu]",  //
+        activeSubstreamNum_, mainSignals_.size(), subSignals_.size()                                   //
+    );
+
     return HCCL_SUCCESS;
 }
 
 HcclResult AlignedReduceScatterDoubleRingv2::ExecEmptyTasks() {
-    u32 activeSubstreamNum = 0;
-    CHK_RET(GetActiveSubstreamNum(activeSubstreamNum));
-    for (u32 signalIndex = 0; signalIndex < activeSubstreamNum; signalIndex++) {
+    for (u32 signalIndex = 0; signalIndex < activeSubstreamNum_; signalIndex++) {
         CHK_RET(AlgTemplateBase::ExecEmptyTask(inputMem_, outputMem_, subStreams_[signalIndex], dispatcher_));
     }
     return HCCL_SUCCESS;
 }
 
 HcclResult AlignedReduceScatterDoubleRingv2::MainRecordSub() {
-    u32 activeSubstreamNum = 0;
-    CHK_RET(GetActiveSubstreamNum(activeSubstreamNum));
-    for (u32 signalIndex = 0; signalIndex < activeSubstreamNum; signalIndex++) {
+    for (u32 signalIndex = 0; signalIndex < activeSubstreamNum_; signalIndex++) {
         CHK_RET(LocalNotify::Post(stream_, dispatcher_, subSignals_[signalIndex], profilerInput_.stage));
     }
     return HCCL_SUCCESS;
 }
 
 HcclResult AlignedReduceScatterDoubleRingv2::SubWaitMain() {
-    u32 activeSubstreamNum = 0;
-    CHK_RET(GetActiveSubstreamNum(activeSubstreamNum));
-    for (u32 streamIndex = 0; streamIndex < activeSubstreamNum; streamIndex++) {
+    for (u32 streamIndex = 0; streamIndex < activeSubstreamNum_; streamIndex++) {
         CHK_RET(LocalNotify::Wait(     //
             subStreams_[streamIndex],  //
             dispatcher_,               //
@@ -194,18 +205,14 @@ HcclResult AlignedReduceScatterDoubleRingv2::SubWaitMain() {
 }
 
 HcclResult AlignedReduceScatterDoubleRingv2::MainWaitSub() {
-    u32 activeSubstreamNum = 0;
-    CHK_RET(GetActiveSubstreamNum(activeSubstreamNum));
-    for (u32 signalIndex = 0; signalIndex < activeSubstreamNum; signalIndex++) {
+    for (u32 signalIndex = 0; signalIndex < activeSubstreamNum_; signalIndex++) {
         CHK_RET(LocalNotify::Wait(stream_, dispatcher_, mainSignals_[signalIndex], profilerInput_.stage));
     }
     return HCCL_SUCCESS;
 }
 
 HcclResult AlignedReduceScatterDoubleRingv2::SubRecordMain() {
-    u32 activeSubstreamNum = 0;
-    CHK_RET(GetActiveSubstreamNum(activeSubstreamNum));
-    for (u32 streamIndex = 0; streamIndex < activeSubstreamNum; streamIndex++) {
+    for (u32 streamIndex = 0; streamIndex < activeSubstreamNum_; streamIndex++) {
         CHK_RET(LocalNotify::Post(      //
             subStreams_[streamIndex],   //
             dispatcher_,                //

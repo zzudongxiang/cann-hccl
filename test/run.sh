@@ -34,7 +34,7 @@ if [ ${RUN_TYPE} == "gdb" ]; then
 elif [ ${RUN_TYPE} == "mpi" ]; then
     N_NPU=$(echo ${HCCL_TEST_USE_DEVS} | tr ',' '\n' | wc -l)
     mpirun -n ${N_NPU} ${BIN_PATH} \
-        -b 512M \
+        -b 2G \
         -e 2G \
         -f 2 \
         -p ${N_NPU} 2>&1 | tee ${LOG_PATH}

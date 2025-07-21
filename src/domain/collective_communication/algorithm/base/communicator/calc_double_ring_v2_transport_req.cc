@@ -36,16 +36,16 @@ HcclResult CalcDoubleRingV2TransportReq::CalcTransportRequest(  //
 
         // 准备当前网络平面的链路资源
         SingleSubCommTransport &subCommTransport = commTransport[planeIndex];
-        subCommTransport.transportRequests.resize(DOUBLE_RING_V2_MIN_RANK_SIZE);
+        subCommTransport.transportRequests.resize(DOUBLE_RING_V2_MIN_LINK_NUMS);
 
         // 准备DoubleRingV2的HCCS下一跳链路
         u32 sioPeerRank = userRank_ % 2 == 0 ? (userRank_ + 1) % rankSize : (userRank_ - 1 + rankSize) % rankSize;
         std::map<u32, u32> rankMap = {
             {DOUBLE_RING_V2_HCCS_NEXT_RANK, (userRank_ + 2) % rankSize},             //
             {DOUBLE_RING_V2_HCCS_PREV_RANK, (userRank_ - 2 + rankSize) % rankSize},  //
-            {DOUBLE_RING_V2_HCCS_PEER_RANK, sioPeerRank},                            //
             {DOUBLE_RING_V2_SIO_PEER_RANK, sioPeerRank}                              //
         };
+
         for (auto &rank : rankMap) {
             TransportRequest &transport = subCommTransport.transportRequests[rank.first];
             transport.isValid = true;

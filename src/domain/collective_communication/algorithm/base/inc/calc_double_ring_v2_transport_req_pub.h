@@ -4,10 +4,10 @@
 
 namespace hccl {
 #define DOUBLE_RING_V2_MIN_RANK_SIZE 4
+#define DOUBLE_RING_V2_MIN_LINK_NUMS 3
 #define DOUBLE_RING_V2_HCCS_NEXT_RANK 0
 #define DOUBLE_RING_V2_HCCS_PREV_RANK 1
-#define DOUBLE_RING_V2_HCCS_PEER_RANK 2
-#define DOUBLE_RING_V2_SIO_PEER_RANK 3
+#define DOUBLE_RING_V2_SIO_PEER_RANK 2
 
 class CalcDoubleRingV2TransportReq : public CalcTransportReqBase {
    public:
