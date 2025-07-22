@@ -23,10 +23,10 @@ HcclResult CalcDoubleRingV2TransportReq::CalcTransportRequest(  //
     commTransport.resize(planeSize);
 
     for (u32 planeIndex = 0; planeIndex < planeSize; planeIndex++) {
-        // 获取rankSize, DoubleRingV2至少需要 DOUBLE_RING_V2_MIN_RANK_SIZE 个节点
+        // 获取rankSize, DoubleRingV2至少需要 4 个节点
         u32 rankSize = subCommPlaneVector_[planeIndex].size();
         CHK_PRT_RET(                                                                                    //
-            rankSize < DOUBLE_RING_V2_MIN_RANK_SIZE,                                                    //
+            rankSize < 4,                                                                               //
             HCCL_ERROR(                                                                                 //
                 "[CalcDoubleRingV2TransportReq]rankSize_[%u] is not support to create double ring v2",  //
                 rankSize                                                                                //
@@ -36,31 +36,35 @@ HcclResult CalcDoubleRingV2TransportReq::CalcTransportRequest(  //
 
         // 准备当前网络平面的链路资源
         SingleSubCommTransport &subCommTransport = commTransport[planeIndex];
-        subCommTransport.transportRequests.resize(DOUBLE_RING_V2_MIN_LINK_NUMS);
+        subCommTransport.transportRequests.resize(rankSize);
 
         // 准备DoubleRingV2的HCCS下一跳链路
-        u32 sioPeerRank = userRank_ % 2 == 0 ? (userRank_ + 1) % rankSize : (userRank_ - 1 + rankSize) % rankSize;
-        std::map<u32, u32> rankMap = {
-            {DOUBLE_RING_V2_HCCS_NEXT_RANK, (userRank_ + 2) % rankSize},             //
-            {DOUBLE_RING_V2_HCCS_PREV_RANK, (userRank_ - 2 + rankSize) % rankSize},  //
-            {DOUBLE_RING_V2_SIO_PEER_RANK, sioPeerRank}                              //
+        u32 hccsNextRank = (userRank_ + 2) % rankSize;
+        u32 hccsPrevRank = (userRank_ + rankSize - 2) % rankSize;
+        u32 sioPeerRank = userRank_ % 2 == 0 ? (userRank_ + 1) % rankSize : (userRank_ + rankSize - 1) % rankSize;
+        std::map<u32, TransportLinkType> rankMap = {
+            {hccsNextRank, TransportLinkType::HCCS},  //
+            {hccsPrevRank, TransportLinkType::HCCS},  //
+            {sioPeerRank, TransportLinkType::SIO}     //
         };
-
-        for (auto &rank : rankMap) {
-            TransportRequest &transport = subCommTransport.transportRequests[rank.first];
-            transport.isValid = true;
-            transport.localUserRank = userRank_;
-            transport.remoteUserRank = rank.second;
-            transport.inputMemType = inputMemType;
-            transport.outputMemType = outputMemType;
-            if (rank.first == DOUBLE_RING_V2_SIO_PEER_RANK) {
-                transport.linkType = TransportLinkType::SIO;
+        for (u32 rankIndex = 0; rankIndex < rankSize; rankIndex++) {
+            TransportRequest &transport = subCommTransport.transportRequests[rankIndex];
+            if (rankMap.find(rankIndex) != rankMap.end()) {
+                transport.isValid = true;
+                transport.localUserRank = userRank_;
+                transport.remoteUserRank = rankIndex;
+                transport.inputMemType = inputMemType;
+                transport.outputMemType = outputMemType;
+                transport.linkType = rankMap[rankIndex];
+            } else if (rankIndex == userRank_) {
+                // TODO: 未来把Chiplet上的HCCS链路放在这部分
+                transport.isValid = false;
             } else {
-                transport.linkType = TransportLinkType::HCCS;
+                transport.isValid = false;
             }
-            HCCL_DEBUG(                                                                                       //
-                "[CalcDoubleRingV2TransportReq]planeIndex[%u], localRank[%u], remoteRank[%u], linkType[%d]",  //
-                planeIndex, userRank_, rank.second, transport.linkType                                        //
+            HCCL_DEBUG(                                                                                               //
+                "[CalcDoubleRingV2TransportReq]planeIndex[%u] userRank[%u] remoteRank[%u] isValid[%u] linkType[%d]",  //
+                planeIndex, userRank_, rankIndex, transport.isValid, transport.linkType                               //
             );
         }
     }

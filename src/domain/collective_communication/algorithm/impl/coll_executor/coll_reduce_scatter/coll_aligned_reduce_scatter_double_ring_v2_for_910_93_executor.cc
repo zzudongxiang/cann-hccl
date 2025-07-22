@@ -19,16 +19,12 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     HcclResult ret = HCCL_SUCCESS;
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0));
     SubCommInfo level0RingCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
-    // 检查对数据切片是否正确
-    // sendBuff: param.inputPtr and param.inputSize / 2GB
-    // recvBuff: param.outputPtr and param.outputSize / 256MB
-    u32 dataTypeSize = 0;
-    CHK_RET(SalGetDataTypeSize(param.DataDes.dataType, dataTypeSize));
-    HCCL_DEBUG(                                                                                       //
-        "zzudongxiang param.inputPtr[%p] param.inputSize[%u] execMem.count[%u] param.outputPtr[%p] "  //
-        "param.outputSize[%u] dataTypeSize[%u] param.reduceType[%d]",                                 //
-        param.inputPtr, param.inputSize, execMem.count,                                               //
-        param.outputPtr, param.outputSize, dataTypeSize, param.reduceType                             //
+    HCCL_DEBUG(                                                                          //
+        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]"              //
+        "param.inputPtr[%p] param.inputSize[%u] execMem.count[%u] param.outputPtr[%p] "  //
+        "param.outputSize[%u] param.reduceType[%d]",                                     //
+        param.inputPtr, param.inputSize, execMem.count,                                  //
+        param.outputPtr, param.outputSize, param.reduceType                              //
     );
 
     // 构建算法执行模板
@@ -134,8 +130,6 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
         const_cast<Stream&>(param.stream),   //
         dispatcher_                          //
         ));
-
-    HCCL_DEBUG("[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]zzudongxiang");
     return HCCL_SUCCESS;
 }
 

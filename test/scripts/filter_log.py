@@ -20,7 +20,10 @@ class logObject:
             self.msg = log_match.group(7)
             hccl_match = re.match(r' ?\[(\d+)\] ?(.*)', self.msg)
             if hccl_match:
-                self.file = os.path.relpath(self.file, ROOT_DIR)
+                try:
+                    self.file = os.path.relpath(self.file, ROOT_DIR)
+                except:
+                    pass
                 self.tid = str(int(hccl_match.group(1))).rjust(ID_ALIGN)
                 self.msg = hccl_match.group(2)
             else:
