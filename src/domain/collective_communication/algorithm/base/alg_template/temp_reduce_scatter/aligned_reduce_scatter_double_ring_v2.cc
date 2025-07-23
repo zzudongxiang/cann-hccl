@@ -1,6 +1,5 @@
 #include "aligned_reduce_scatter_double_ring_v2.h"
 #include "alg_template_register.h"
-#include "calc_double_ring_v2_transport_req_pub.h"
 
 namespace hccl {
 AlignedReduceScatterDoubleRingv2::AlignedReduceScatterDoubleRingv2(HcclDispatcher const dispatcher)
@@ -154,7 +153,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::InitializedLinks(  //
     std::vector<LINK> const &links                              //
 ) {
     u32 hccsNextRank = (rank + 2) % rankSize;
-    u32 hccsPrevRank = (rank + rankSize - 2 ) % rankSize;
+    u32 hccsPrevRank = (rank + rankSize - 2) % rankSize;
     u32 sioPeerRank = rank % 2 == 0 ? (rank + 1) % rankSize : (rank + rankSize - 1) % rankSize;
     CHK_RET(InitializedLink(hccsNextRank, links, hccsNext_));
     CHK_RET(InitializedLink(hccsPrevRank, links, hccsPrev_));
@@ -166,6 +165,18 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunInitStage(const u32 rank, const 
     CHK_RET(hccsNext_->TxAck(stream_));
     CHK_RET(hccsPrev_->RxAck(stream_));
 
+    // 0. 将sendBuffer中的数据完整复制到CCLIn中
+    auto dstMem = inputMem_;
+    auto srcMem = DeviceMem::create(opInfo_->inputAddr, inputMem_.size());
+    CHK_PRT(RunMemcpyAsync(dstMem, srcMem, stream_));
+
+    CHK_PRT(hccsPrev_->TxDataSignal(stream_));
+    CHK_RET(hccsNext_->RxDataSignal(stream_));
+
+
+    CHK_RET(hccsNext_->TxAck(stream_));
+    CHK_RET(hccsPrev_->RxAck(stream_));
+
     // 1. 准备HCCS链路上下一个数据块需要的数据
     void *hccsSrcPtr;
     void *hccsDstPtr;
@@ -173,7 +184,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunInitStage(const u32 rank, const 
     u64 hccsOffset = hccsBlockOffset * blockMemSize_;
     CHK_RET(sioPeer_->GetRemoteMem(UserMemType::INPUT_MEM, &hccsSrcPtr));
     hccsSrcPtr = reinterpret_cast<s8 *>(hccsSrcPtr) + hccsOffset;
-    hccsDstPtr = reinterpret_cast<s8 *>(opInfo_->inputAddr) + hccsOffset;
+    hccsDstPtr = reinterpret_cast<s8 *>(inputMem_.ptr()) + hccsOffset;
     CHK_RET(RunReduceAsync(hccsSrcPtr, hccsDstPtr, stream_, sioPeer_));
 
     // 2. 准备SIO链路上下一个数据块需要的数据
@@ -184,7 +195,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunInitStage(const u32 rank, const 
     u64 sioOffset = sioBlockOffset * blockMemSize_;
     CHK_RET(sioPeer_->GetRemoteMem(UserMemType::INPUT_MEM, &sioSrcPtr));
     sioSrcPtr = reinterpret_cast<s8 *>(sioSrcPtr) + sioOffset;
-    sioDstPtr = reinterpret_cast<s8 *>(opInfo_->inputAddr) + sioOffset;
+    sioDstPtr = reinterpret_cast<s8 *>(inputMem_.ptr()) + sioOffset;
     CHK_RET(RunReduceAsync(sioSrcPtr, sioDstPtr, stream_, sioPeer_));
 
     CHK_PRT(hccsPrev_->TxDataSignal(stream_));
@@ -210,8 +221,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunLoopStage(const u32 rank, const 
     u64 hccsOffset = hccsBlockOffset * blockMemSize_;
     CHK_RET(hccsNext_->GetRemoteMem(UserMemType::INPUT_MEM, &hccsSrcPtr));
     hccsSrcPtr = reinterpret_cast<s8 *>(hccsSrcPtr) + hccsOffset;
-    hccsDstPtr = reinterpret_cast<s8 *>(opInfo_->inputAddr) + hccsOffset;
-    CHK_RET(PrtDeviceMemFP32(rank, hccsSrcPtr));
+    hccsDstPtr = reinterpret_cast<s8 *>(inputMem_.ptr()) + hccsOffset;
     CHK_RET(RunReduceAsync(hccsSrcPtr, hccsDstPtr, stream_, hccsNext_));
 
     // 2. 处理SIO链路的数据块
@@ -222,8 +232,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunLoopStage(const u32 rank, const 
         void *sioDstPtr;
         CHK_RET(sioPeer_->GetRemoteMem(UserMemType::INPUT_MEM, &sioSrcPtr));
         sioSrcPtr = reinterpret_cast<s8 *>(sioSrcPtr) + sioOffset;
-        sioDstPtr = reinterpret_cast<s8 *>(opInfo_->inputAddr) + sioOffset;
-        CHK_RET(PrtDeviceMemFP32(rank, sioSrcPtr));
+        sioDstPtr = reinterpret_cast<s8 *>(inputMem_.ptr()) + sioOffset;
         CHK_RET(RunReduceAsync(sioSrcPtr, sioDstPtr, stream_, sioPeer_));
     }
     CHK_PRT(hccsPrev_->TxDataSignal(stream_));
@@ -243,39 +252,14 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunFinalStage(const u32 rank, const
 
     // 将sendBuffer中对应区块的数据复制到recvBuffer中
     u64 offset = rank * blockMemSize_;
-    auto inputMem = DeviceMem::create(reinterpret_cast<s8 *>(opInfo_->inputAddr) + offset, blockMemSize_);
-    auto outputMem = DeviceMem::create(opInfo_->outputAddr, blockMemSize_);
-    CHK_RET(RunMemcpyAsync(outputMem, inputMem, stream_));
+    auto srcMem = inputMem_.range(offset, blockMemSize_);
+    auto dstMem = DeviceMem::create(opInfo_->outputAddr, blockMemSize_);
+    CHK_RET(RunMemcpyAsync(dstMem, srcMem, stream_));
 
     CHK_PRT(hccsPrev_->TxDataSignal(stream_));
     CHK_RET(hccsNext_->RxDataSignal(stream_));
 
     HCCL_DEBUG("[AlignedReduceScatterDoubleRingv2][RunFinalStage]rank[%u] rankSize[%u]", rank, rankSize);
-    return HCCL_SUCCESS;
-}
-
-HcclResult AlignedReduceScatterDoubleRingv2::PrtDeviceMemFP32(u32 rank, void *ptr) {
-    return HCCL_SUCCESS;
-    u32 count = 1;
-    u32 dataTypeSize = sizeof(float);
-    void *hostMem = malloc(dataTypeSize * count);
-    CHK_PRT(StreamSync(dispatcher_, stream_));
-    CHK_RET(HcclMemcpyAsync(                                   //
-        dispatcher_,                                           //
-        hostMem,                                               //
-        dataTypeSize * count,                                  //
-        ptr,                                                   //
-        dataTypeSize * count,                                  //
-        HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST,  //
-        stream_,                                               //
-        rank,                                                  //
-        LinkType::LINK_ONCHIP                                  //
-        ));
-    float *inputMemPtr = reinterpret_cast<float *>(hostMem);
-    for (u32 i = 0; i < count; i++) {
-        HCCL_DEBUG("[AlignedReduceScatterDoubleRingv2][PrtDeviceMem]DeviceMem[%p] [%u] = %f", ptr, i, inputMemPtr[i]);
-    }
-    free(hostMem);
     return HCCL_SUCCESS;
 }
 

@@ -19,12 +19,14 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     HcclResult ret = HCCL_SUCCESS;
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0));
     SubCommInfo level0RingCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
-    HCCL_DEBUG(                                                                          //
-        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]"              //
-        "param.inputPtr[%p] param.inputSize[%u] execMem.count[%u] param.outputPtr[%p] "  //
-        "param.outputSize[%u] param.reduceType[%d]",                                     //
-        param.inputPtr, param.inputSize, execMem.count,                                  //
-        param.outputPtr, param.outputSize, param.reduceType                              //
+    HCCL_DEBUG(                                                                                                     //
+        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]"                                         //
+        "param.inputPtr[%p] param.inputSize[%u] param.outputPtr[%p] param.outputSize[%u] param.reduceType[%d] "     //
+        "execMem.inputMem.ptr[%p] execMem.inputMem.size[%u] execMem.outputMem.ptr[%p] execMem.outputMem.size[%u] "  //
+        "execMem.count[%u] execMem.inputPtr[%p] execMem.outputPtr[%p]",                                             //
+        param.inputPtr, param.inputSize, param.outputPtr, param.outputSize, param.reduceType,                       //
+        execMem.inputMem.ptr(), execMem.inputMem.size(), execMem.outputMem.ptr(), execMem.outputMem.size(),         //
+        execMem.count, execMem.inputPtr, execMem.outputPtr                                                          //
     );
 
     // 构建算法执行模板
@@ -137,8 +139,8 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcCommInfo(  
     std::vector<LevelNSubCommTransport>& opTransport                            //
 ) {
     // 使用InPlace的操作, 所以不再使用CCLBuffer, 但是原始使用CCLBuffer仍然会保留申请的过程
-    TransportMemType inputType = TransportMemType::PARAM_INPUT;
-    TransportMemType outputType = TransportMemType::PARAM_OUTPUT;
+    TransportMemType inputType = TransportMemType::CCL_INPUT;
+    TransportMemType outputType = TransportMemType::CCL_OUTPUT;
     CHK_RET(CalcLevel0CommInfo(inputType, outputType, opTransport));  // Level0/单节点内: 采用DoubleRingV2拓扑建链
     CHK_RET(CalcLevel1CommInfo(inputType, outputType, opTransport));  // Level1/超节点内: 采用Ring拓扑建链
     CHK_RET(CalcLevel2CommInfo(inputType, outputType, opTransport));  // Level2/超节点间: 采用Ring拓扑建链

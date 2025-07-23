@@ -43,7 +43,6 @@ class AlignedReduceScatterDoubleRingv2 : public AlgTemplateBase {
     HcclResult RunLoopStage(const u32 rank, const u32 rankSize, u32 step, bool lastStep);
     HcclResult RunFinalStage(const u32 rank, const u32 rankSize);
 
-    HcclResult PrtDeviceMemFP32(u32 rank, void *ptr);
     HcclResult RunReduceAsync(void *src, void *dst, hccl::Stream &stream, LINK &link);
     HcclResult RunMemcpyAsync(hccl::DeviceMem &dst, hccl::DeviceMem const &src, hccl::Stream &stream);
 
