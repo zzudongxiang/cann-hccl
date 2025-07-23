@@ -36,31 +36,40 @@ class AlignedReduceScatterDoubleRingv2 : public AlgTemplateBase {
         ) override;
 
     HcclResult CheckParameters(const u32 rank, const u32 rankSize, std::vector<LINK> const &links);
-    HcclResult InitializedLink(u32 rankIndex, std::vector<LINK> const &links, LINK &targetlink);
     HcclResult InitializedLinks(const u32 rank, const u32 rankSize, std::vector<LINK> const &links);
 
     HcclResult RunInitStage(const u32 rank, const u32 rankSize);
-    HcclResult RunLoopStage(const u32 rank, const u32 rankSize, u32 step, bool lastStep);
-    HcclResult RunFinalStage(const u32 rank, const u32 rankSize);
+    HcclResult RunLoopStage(const u32 rank, const u32 rankSize, u32 step, u32 totalStep);
 
-    HcclResult RunReduceAsync(void *src, void *dst, hccl::Stream &stream, LINK &link);
-    HcclResult RunMemcpyAsync(hccl::DeviceMem &dst, hccl::DeviceMem const &src, hccl::Stream &stream);
+    HcclResult GetMemBlock(DeviceMem &memBlock, bool cclBuffer, u32 blockId, u64 blockSize, LINK link);
+    HcclResult GetRemoteUserMemBlock(DeviceMem &memBlock, LINK link, u32 blockId, u64 blockSize = 0);
+    HcclResult GetRemoteTempMemBlock(DeviceMem &memBlock, LINK link, u32 blockId, u64 blockSize = 0);
+    HcclResult GetLocalUserMemBlock(DeviceMem &memBlock, u32 blockId, u64 blockSize = 0);
+    HcclResult GetLocalTempMemBlock(DeviceMem &memBlock, u32 blockId, u64 blockSize = 0);
+
+    HcclResult RunReduceAsync(DeviceMem const &src, DeviceMem &dst, Stream &stream, const LINK &link);
+    HcclResult RunMemcpyAsync(DeviceMem const &src, DeviceMem &dst, Stream &stream);
 
     HcclResult ExecEmptyTasks();
-    HcclResult MainRecordSub();
-    HcclResult SubWaitMain();
-    HcclResult SubRecordMain();
-    HcclResult MainWaitSub();
+    HcclResult MainStreamPost();
+    HcclResult SubStreamWait();
+    HcclResult SubStreamPost();
+    HcclResult MainStreamWait();
+    HcclResult Barrier(Stream &stream);
 
+    u32 userRank_;
     u64 reduceAttr_;
     u64 blockMemSize_;
-    u32 activeSubstreamNum_;
+    u32 dataTypeSize_;
+    u32 subStreamNum_;
     HcomCollOpInfo const *opInfo_{nullptr};
 
     LINK sioPeer_;
     LINK hccsNext_;
     LINK hccsPrev_;
 
+    Stream subStream_;
+    Stream mainStream_;
     std::vector<Stream> subStreams_;
     std::vector<std::shared_ptr<LocalNotify>> subSignals_;
     std::vector<std::shared_ptr<LocalNotify>> mainSignals_;

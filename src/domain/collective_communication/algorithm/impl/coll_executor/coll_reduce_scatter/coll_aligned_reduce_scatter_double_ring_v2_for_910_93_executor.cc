@@ -17,16 +17,18 @@ CollAlignedReduceScatterDoubleRingv2For91093Executor::CollAlignedReduceScatterDo
 
 HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpParam const& param, ExecMem& execMem) {
     HcclResult ret = HCCL_SUCCESS;
+    Stream stream = param.stream;
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0));
     SubCommInfo level0RingCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
+    u64 baseOffset = static_cast<u8*>(execMem.inputPtr) - static_cast<u8*>(param.inputPtr);
     HCCL_DEBUG(                                                                                                     //
         "[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]"                                         //
         "param.inputPtr[%p] param.inputSize[%u] param.outputPtr[%p] param.outputSize[%u] param.reduceType[%d] "     //
         "execMem.inputMem.ptr[%p] execMem.inputMem.size[%u] execMem.outputMem.ptr[%p] execMem.outputMem.size[%u] "  //
-        "execMem.count[%u] execMem.inputPtr[%p] execMem.outputPtr[%p]",                                             //
+        "execMem.count[%u] execMem.inputPtr[%p] execMem.outputPtr[%p] baseOffset[%u]",                              //
         param.inputPtr, param.inputSize, param.outputPtr, param.outputSize, param.reduceType,                       //
         execMem.inputMem.ptr(), execMem.inputMem.size(), execMem.outputMem.ptr(), execMem.outputMem.size(),         //
-        execMem.count, execMem.inputPtr, execMem.outputPtr                                                          //
+        execMem.count, execMem.inputPtr, execMem.outputPtr, baseOffset                                              //
     );
 
     // 构建算法执行模板
@@ -58,26 +60,26 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     std::vector<std::vector<u32>> rankOrders;
     std::vector<std::vector<Slice>> userMemInputSlicesOfDoubleRing;
 
-    ret = tempAlg->Prepare(                 //
-        execMem.inputMem,                   //
-        execMem.outputMem,                  //
-        execMem.scratchMem,                 //
-        execMem.count,                      //
-        param.DataDes.dataType,             //
-        const_cast<Stream&>(param.stream),  //
-        multRingsSliceZero,                 //
-        param.reduceType,                   //
-        0,                                  // root
-        0,                                  // baseOffset
-        disableDMAReduce,                   //
-        reduceAttr,                         //
-        opInfoPtr,                          //
-        topoAttr_.userRank,                 //
-        algResResp_->slaveStreams,          //
-        algResResp_->notifiesMain,          //
-        algResResp_->notifiesAux,           //
-        rankOrders,                         //
-        userMemInputSlicesOfDoubleRing      //
+    ret = tempAlg->Prepare(             //
+        execMem.inputMem,               //
+        execMem.outputMem,              //
+        execMem.scratchMem,             //
+        execMem.count,                  //
+        param.DataDes.dataType,         //
+        stream,                         //
+        multRingsSliceZero,             //
+        param.reduceType,               //
+        0,                              // root
+        baseOffset,                     // baseOffset
+        disableDMAReduce,               //
+        reduceAttr,                     //
+        opInfoPtr,                      //
+        topoAttr_.userRank,             //
+        algResResp_->slaveStreams,      //
+        algResResp_->notifiesMain,      //
+        algResResp_->notifiesAux,       //
+        rankOrders,                     //
+        userMemInputSlicesOfDoubleRing  //
     );
     CHK_PRT_RET(                                                                               //
         ret != HCCL_SUCCESS,                                                                   //
@@ -90,15 +92,14 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     );
 
     // 注册profiler
-    u32 ringIndexOp = COMM_INDEX_0;
     u32 rankSize = level0RingCommInfo.localRankSize;
-    ret = tempAlg->RegisterProfiler(                             //
-        ((ringIndexOp + 1) << PROF_RINGINDEX_OFFSET_OF_PLANEID)  //
-            + (rankSize << PROF_RANKSIZE_OFFSET_OF_PLANEID)      //
-            + level0RingCommInfo.localRank,                      //
-        PROF_STAGE_1,                                            //
-        HCCL_EXEC_STEP_NOT_SET,                                  //
-        const_cast<Stream&>(param.stream)                        //
+    ret = tempAlg->RegisterProfiler(                         //
+        (COMM_INDEX_0 << PROF_RINGINDEX_OFFSET_OF_PLANEID)   //
+            + (rankSize << PROF_RANKSIZE_OFFSET_OF_PLANEID)  //
+            + level0RingCommInfo.localRank,                  //
+        PROF_STAGE_1,                                        //
+        HCCL_EXEC_STEP_NOT_SET,                              //
+        stream                                               //
     );
     CHK_PRT_RET(                                                                               //
         ret != HCCL_SUCCESS,                                                                   //
@@ -114,7 +115,7 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     CHK_RET(AlgTemplateBase::ExecEmptyTask(  //
         execMem.inputMem,                    //
         execMem.outputMem,                   //
-        const_cast<Stream&>(param.stream),   //
+        stream,                              //
         dispatcher_                          //
         ));
     ret = RunTemplate(tempAlg, level0RingCommInfo);
@@ -129,9 +130,20 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     CHK_RET(AlgTemplateBase::ExecEmptyTask(  //
         execMem.inputMem,                    //
         execMem.outputMem,                   //
-        const_cast<Stream&>(param.stream),   //
+        stream,                              //
         dispatcher_                          //
         ));
+    return HCCL_SUCCESS;
+}
+
+HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcStreamNum(u32& streamNum) {
+    // 只需要一个subStream即可
+    streamNum = 1;
+    HCCL_INFO(                                                                   //
+        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][CalcStreamNum]"  //
+        "tag[%s] streamNum[%u]",                                                 //
+        tag_.c_str(), streamNum                                                  //
+    );
     return HCCL_SUCCESS;
 }
 
@@ -139,8 +151,8 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcCommInfo(  
     std::vector<LevelNSubCommTransport>& opTransport                            //
 ) {
     // 使用InPlace的操作, 所以不再使用CCLBuffer, 但是原始使用CCLBuffer仍然会保留申请的过程
-    TransportMemType inputType = TransportMemType::CCL_INPUT;
-    TransportMemType outputType = TransportMemType::CCL_OUTPUT;
+    TransportMemType inputType = TransportMemType::PARAM_INPUT;       // Link对端的InputBuffer是sendBuffer
+    TransportMemType outputType = TransportMemType::CCL_INPUT;        // Link对端的OutputBuffer是cclInput
     CHK_RET(CalcLevel0CommInfo(inputType, outputType, opTransport));  // Level0/单节点内: 采用DoubleRingV2拓扑建链
     CHK_RET(CalcLevel1CommInfo(inputType, outputType, opTransport));  // Level1/超节点内: 采用Ring拓扑建链
     CHK_RET(CalcLevel2CommInfo(inputType, outputType, opTransport));  // Level2/超节点间: 采用Ring拓扑建链
