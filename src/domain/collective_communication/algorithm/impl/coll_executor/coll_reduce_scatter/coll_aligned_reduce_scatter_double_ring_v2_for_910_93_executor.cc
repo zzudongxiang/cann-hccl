@@ -21,14 +21,14 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::KernelRun(OpPar
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0));
     SubCommInfo level0RingCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
     u64 baseOffset = static_cast<u8*>(execMem.inputPtr) - static_cast<u8*>(param.inputPtr);
-    HCCL_DEBUG(                                                                                                     //
-        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]"                                         //
-        "param.inputPtr[%p] param.inputSize[%u] param.outputPtr[%p] param.outputSize[%u] param.reduceType[%d] "     //
-        "execMem.inputMem.ptr[%p] execMem.inputMem.size[%u] execMem.outputMem.ptr[%p] execMem.outputMem.size[%u] "  //
-        "execMem.count[%u] execMem.inputPtr[%p] execMem.outputPtr[%p] baseOffset[%u]",                              //
-        param.inputPtr, param.inputSize, param.outputPtr, param.outputSize, param.reduceType,                       //
-        execMem.inputMem.ptr(), execMem.inputMem.size(), execMem.outputMem.ptr(), execMem.outputMem.size(),         //
-        execMem.count, execMem.inputPtr, execMem.outputPtr, baseOffset                                              //
+    HCCL_DEBUG(                                                                                                      //
+        "[CollAlignedReduceScatterDoubleRingv2For91093Executor][KernelRun]"                                          //
+        "param.inputPtr[%p] param.inputSize[%llu] param.outputPtr[%p] param.outputSize[%llu] param.reduceType[%d] "  //
+        "execMem.input.ptr[%p] execMem.input.size[%llu] execMem.output.ptr[%p] execMem.output.size[%llu] "           //
+        "execMem.count[%llu] execMem.inputPtr[%p] execMem.outputPtr[%p] baseOffset[%llu]",                           //
+        param.inputPtr, param.inputSize, param.outputPtr, param.outputSize, param.reduceType,                        //
+        execMem.inputMem.ptr(), execMem.inputMem.size(), execMem.outputMem.ptr(), execMem.outputMem.size(),          //
+        execMem.count, execMem.inputPtr, execMem.outputPtr, baseOffset                                               //
     );
 
     // 构建算法执行模板
@@ -150,7 +150,6 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcStreamNum(u
 HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcCommInfo(  //
     std::vector<LevelNSubCommTransport>& opTransport                            //
 ) {
-    // 使用InPlace的操作, 所以不再使用CCLBuffer, 但是原始使用CCLBuffer仍然会保留申请的过程
     TransportMemType inputType = TransportMemType::PARAM_INPUT;       // Link对端的InputBuffer是sendBuffer
     TransportMemType outputType = TransportMemType::CCL_INPUT;        // Link对端的OutputBuffer是cclInput
     CHK_RET(CalcLevel0CommInfo(inputType, outputType, opTransport));  // Level0/单节点内: 采用DoubleRingV2拓扑建链
