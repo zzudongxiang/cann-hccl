@@ -47,10 +47,10 @@ HcclResult AlignedReduceScatterDoubleRingv2::Prepare(                      //
     subStreamNum_ = subStreams.size();
     blockMemSize_ = dataTypeSize_ * count;
 
-    HCCL_DEBUG(                                                                                           //
-        "[AlignedReduceScatterDoubleRingv2][Prepare]"                                                     //
-        "userRank[%u] subStreamNum[%u] dataType[%u] count[%llu] dataTypeSize[%llu] blockMemSize_[%llu] outputMem.size()[%llu]",  //
-        userRank_, subStreamNum_, opInfo_->dataType, count, dataTypeSize_, blockMemSize_, outputMem.size()                  //
+    HCCL_DEBUG(                                                                                                       //
+        "[AlignedReduceScatterDoubleRingv2][Prepare]"                                                                 //
+        "rank[%u] subStreamNum[%u] dataType[%u] count[%llu] dataTypeSize[%llu] blockMemSize[%llu] outputSize[%llu]",  //
+        userRank_, subStreamNum_, opInfo_->dataType, count, dataTypeSize_, blockMemSize_, outputMem.size()            //
     );
 
     return AlgTemplateBase::Prepare(  //
@@ -354,14 +354,14 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunReduceAsync(  //
     Stream &stream,                                           //
     const LINK &link                                          //
 ) {
-    CHK_PRT_RET(                                                                                            //
-        src.size() != dst.size() || src.size() != opInfo_->count * dataTypeSize_,                           //
-        HCCL_ERROR(                                                                                         //
-            "[AlignedReduceScatterDoubleRingv2][RunReduceAsync]"                                            //
-            "srcMem.size()[%llu], dstMem.size()[%llu], opInfo_->count * dataTypeSize_[%llu] Check failed",  //
-            src.size(), dst.size(), opInfo_->count * dataTypeSize_                                          //
-            ),                                                                                              //
-        HCCL_E_PARA                                                                                         //
+    CHK_PRT_RET(                                                    //
+        src.size() != dst.size(),                                   //
+        HCCL_ERROR(                                                 //
+            "[AlignedReduceScatterDoubleRingv2][RunReduceAsync]"    //
+            "srcMem.size()[%llu] != dstMem.size()[%llu]",           //
+            src.size(), dst.size(), opInfo_->count * dataTypeSize_  //
+            ),                                                      //
+        HCCL_E_PARA                                                 //
     );
     CHK_RET(HcclReduceAsync(    //
         dispatcher_,            // HcclDispatcher dispatcherPtr
