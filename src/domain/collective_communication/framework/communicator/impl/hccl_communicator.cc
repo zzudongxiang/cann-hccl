@@ -4823,6 +4823,58 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam)
     }
     // 资源创建
     InsertNewTagToTagMap(newTag, opParam.tag);
+
+    // zzudongxiang/debug/start: 检查Link上绑定的Mem是否一致, 如果不一致, 则需要重新申请资源
+    // TODO: 目前在HCCL_TEST中只有当memSize改变的时候才需要重新绑定指针, 这样对性能影响最小
+    if (opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER && resMap_.find(newTag) != resMap_.end()) {
+        bool needReAlloc = false;
+        for (auto& levelNSubCommTransport : resMap_[newTag].opTransportResponse) {
+            for (auto& singleSubCommTransport : levelNSubCommTransport) {
+                auto linksCount = singleSubCommTransport.links.size();
+                for (u32 i = 0; i < linksCount; i++) {
+                    u64 memSize;
+                    if (singleSubCommTransport.status[i] != TransportStatus::READY) continue;
+                    CHK_RET(singleSubCommTransport.links[i]->GetRemoteMemSize(UserMemType::INPUT_MEM, memSize));
+                    if (memSize != opParam.inputSize) {
+                        HCCL_DEBUG(                                                //
+                            "[HcclCommunicator][ExecOp]"                           //
+                            "userRank[%u] memSize[%llu] opParam.inputSize[%llu]",  //
+                            userRank_, memSize, opParam.inputSize                  //
+                        );
+                        needReAlloc = true;
+                        break;
+                    }
+                }
+                if (needReAlloc) break;
+            }
+            if (needReAlloc) break;
+        }
+        HCCL_DEBUG(                                                //
+            "[HcclCommunicator][ExecOp]"                           //
+            "userRank[%u] needReAlloc[%d], newTag[%s]",            //
+            userRank_, needReAlloc, newTag.c_str()                 //
+        );
+        if (needReAlloc) {
+            bool findTag = false;
+            CHK_RET(ClearResMap(newTag, findTag));
+            tagCommInfo_.erase(newTag);
+            auto iterStream = tagStreamInfo_.find(newTag);
+            if (iterStream != tagStreamInfo_.end()) {
+                auto& device = StreamActiveManager::GetInstance(deviceLogicId_);
+                CHK_RET(device.StreamsUnactive(iterStream->second.ringStreams));
+            }
+            tagStreamInfo_.erase(newTag);
+            if (opRetryStreamPtr_ != nullptr) opRetryStreamPtr_->erase(newTag);
+            if (implAlg_ != nullptr) CHK_RET(implAlg_->ClearOpResource(newTag));
+            HCCL_DEBUG(                                                //
+                "[HcclCommunicator][ExecOp]"                           //
+                "userRank[%u] findTag[%d] resMap[%s]",                 //
+                userRank_, findTag, newTag.c_str()                     //
+            );
+        }
+    }
+    // zzudongxiang/debug/end
+
     if (resMap_.find(newTag) == resMap_.end()) {
         // 先拉起心跳线程
         if (!isHaveCpuRank_) {

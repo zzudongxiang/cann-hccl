@@ -31,14 +31,15 @@ cd test && bash run.sh gdb <module_name>
 
 |文件路径|修改类型|修改备注|
 |---|:---:|---|
-|.vscode/                           |debug  |用于添加VSCode的调试配置|
-|.gitignore                         |debug  |git忽略列表|
-|.clang-format                      |debug  |cpp代码样式|
-|test/                              |debug  |添加测试hccl功能的代码|
-|build.sh                           |debug  |添加自动解压的功能|
-|nlohmann_include/                  |debug  |json for c++的源文件|
-|src/.../algorithm/CMakeLists.txt   |debug  |打开编译调试选项|
-|src/.../framework/CMakeLists.txt   |debug  |打开编译调试选项|
+|.vscode/                                                   |debug  |用于添加VSCode的调试配置|
+|.gitignore                                                 |debug  |git忽略列表|
+|.clang-format                                              |debug  |cpp代码样式|
+|test/                                                      |debug  |添加测试hccl功能的代码|
+|build.sh                                                   |debug  |添加自动解压的功能|
+|nlohmann_include/                                          |debug  |json for c++的源文件|
+|src/.../algorithm/CMakeLists.txt                           |debug  |打开编译调试选项|
+|src/.../framework/CMakeLists.txt                           |debug  |打开编译调试选项|
+|src/.../framework/communicator/impl/hccl_communicator.cc   |debug  |修改重新申请资源的逻辑|
 
 ## BASELINE
 
