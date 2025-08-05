@@ -80,12 +80,16 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunAsync(  //
     CHK_RET(CheckParameters(rank, rankSize, links));
     CHK_RET(InitializedLinks(rank, rankSize, links));
 
+    MainStreamPost();
+    SubStreamWait();
     CHK_RET(RunInitStage(rank, rankSize));
     u32 totalSteps = (rankSize / 2) - 1;
     for (u32 step = 0; step < totalSteps; step++) {
         CHK_RET(RunLoopStage(rank, rankSize, step, totalSteps));
     }
     CHK_RET(RunFinalStage(rank, rankSize));
+    SubStreamPost();
+    MainStreamWait();
 
     CHK_RET(LaunchTaskExtend(dispatcher_, stream_, subStreams_));
     return HCCL_SUCCESS;
@@ -380,8 +384,6 @@ HcclResult AlignedReduceScatterDoubleRingv2::TransferReady() {
     CHK_RET(sioPeer_->RxAck(stream_));
     CHK_RET(hccsNext_->RxAck(stream_));
     CHK_RET(hccsPrev_->RxAck(stream_));
-    MainStreamPost();
-    SubStreamWait();
     return HCCL_SUCCESS;
 }
 
@@ -392,8 +394,6 @@ HcclResult AlignedReduceScatterDoubleRingv2::TransferDone() {
     CHK_RET(sioPeer_->RxDataSignal(stream_));
     CHK_RET(hccsNext_->RxDataSignal(stream_));
     CHK_RET(hccsPrev_->RxDataSignal(stream_));
-    SubStreamPost();
-    MainStreamWait();
     return HCCL_SUCCESS;
 }
 
