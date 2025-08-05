@@ -49,7 +49,11 @@ class AlignedReduceScatterDoubleRingv2 : public AlgTemplateBase {
     HcclResult RunReduceAsync(Stream &stream, LINK link, u32 blockId = 0, u64 blockSize = 0);
     HcclResult RunMemcpyAsync(DeviceMem const &src, DeviceMem &dst, Stream &stream);
 
-    HcclResult StreamSynchronous();
+    HcclResult ExecEmptyTasks();
+    HcclResult MainStreamPost();
+    HcclResult SubStreamWait();
+    HcclResult MainStreamWait();
+    HcclResult SubStreamPost();
     HcclResult TransferReady();
     HcclResult TransferDone();
 

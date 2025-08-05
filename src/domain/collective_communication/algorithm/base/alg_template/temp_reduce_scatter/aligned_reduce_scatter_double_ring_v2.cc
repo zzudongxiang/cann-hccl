@@ -327,12 +327,22 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunMemcpyAsync(  //
     return HCCL_SUCCESS;
 }
 
-HcclResult AlignedReduceScatterDoubleRingv2::StreamSynchronous() {
-    // MainStream Post Signal to SubStream
+HcclResult AlignedReduceScatterDoubleRingv2::ExecEmptyTasks() {
+    CHK_RET(AlgTemplateBase::ExecEmptyTask(inputMem_, outputMem_, stream_, dispatcher_));
+    for (u32 signalIndex = 0; signalIndex < subStreamNum_; signalIndex++) {
+        CHK_RET(AlgTemplateBase::ExecEmptyTask(inputMem_, outputMem_, subStreams_[signalIndex], dispatcher_));
+    }
+    return HCCL_SUCCESS;
+}
+
+HcclResult AlignedReduceScatterDoubleRingv2::MainStreamPost() {
     for (u32 signalIndex = 0; signalIndex < subStreamNum_; signalIndex++) {
         CHK_RET(LocalNotify::Post(stream_, dispatcher_, subSignals_[signalIndex], profilerInput_.stage));
     }
-    // SubStream Wait Signal from MainStream
+    return HCCL_SUCCESS;
+}
+
+HcclResult AlignedReduceScatterDoubleRingv2::SubStreamWait() {
     for (u32 streamIndex = 0; streamIndex < subStreamNum_; streamIndex++) {
         CHK_RET(LocalNotify::Wait(     //
             subStreams_[streamIndex],  //
@@ -341,12 +351,17 @@ HcclResult AlignedReduceScatterDoubleRingv2::StreamSynchronous() {
             profilerInput_.stage       //
             ));
     }
-    // ExecEmptyTasks on MainStream
-    CHK_RET(AlgTemplateBase::ExecEmptyTask(inputMem_, outputMem_, stream_, dispatcher_));
+    return HCCL_SUCCESS;
+}
+
+HcclResult AlignedReduceScatterDoubleRingv2::MainStreamWait() {
     for (u32 signalIndex = 0; signalIndex < subStreamNum_; signalIndex++) {
-        CHK_RET(AlgTemplateBase::ExecEmptyTask(inputMem_, outputMem_, subStreams_[signalIndex], dispatcher_));
+        CHK_RET(LocalNotify::Wait(stream_, dispatcher_, mainSignals_[signalIndex], profilerInput_.stage));
     }
-    // SubStream Post Signal to MainStream
+    return HCCL_SUCCESS;
+}
+
+HcclResult AlignedReduceScatterDoubleRingv2::SubStreamPost() {
     for (u32 streamIndex = 0; streamIndex < subStreamNum_; streamIndex++) {
         CHK_RET(LocalNotify::Post(      //
             subStreams_[streamIndex],   //
@@ -355,21 +370,18 @@ HcclResult AlignedReduceScatterDoubleRingv2::StreamSynchronous() {
             profilerInput_.stage        //
             ));
     }
-    // MainStream Wait Signal from SubStream
-    for (u32 signalIndex = 0; signalIndex < subStreamNum_; signalIndex++) {
-        CHK_RET(LocalNotify::Wait(stream_, dispatcher_, mainSignals_[signalIndex], profilerInput_.stage));
-    }
     return HCCL_SUCCESS;
 }
 
 HcclResult AlignedReduceScatterDoubleRingv2::TransferReady() {
-    CHK_RET(StreamSynchronous());
     CHK_RET(sioPeer_->TxAck(stream_));
     CHK_RET(hccsNext_->TxAck(stream_));
     CHK_RET(hccsPrev_->TxAck(stream_));
     CHK_RET(sioPeer_->RxAck(stream_));
     CHK_RET(hccsNext_->RxAck(stream_));
     CHK_RET(hccsPrev_->RxAck(stream_));
+    MainStreamPost();
+    SubStreamWait();
     return HCCL_SUCCESS;
 }
 
@@ -380,6 +392,8 @@ HcclResult AlignedReduceScatterDoubleRingv2::TransferDone() {
     CHK_RET(sioPeer_->RxDataSignal(stream_));
     CHK_RET(hccsNext_->RxDataSignal(stream_));
     CHK_RET(hccsPrev_->RxDataSignal(stream_));
+    SubStreamPost();
+    MainStreamWait();
     return HCCL_SUCCESS;
 }
 
