@@ -1,12 +1,12 @@
-#include <map>
+#include "hccl_check_buf_init.h"
+#include <dlfcn.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <chrono>
 #include <climits>
-#include <dlfcn.h>
 #include <iostream>
-#include <sys/wait.h>
-#include <sys/syscall.h>
+#include <map>
 #include "hccl_test_common.h"
-#include "hccl_check_buf_init.h"
 
 
 void host_buf_init_fp32(void *dst_buf, u64 count, int val) {
@@ -107,15 +107,15 @@ void reduce_check_buf_init_int8(void *dst_buf, u64 count, int val, int op, int r
             if (n > 127) {
                 n = 127;
             }
-            tmp[j] = n;  // 大于128取127
+            tmp[j] = n;  //大于128取127
         }
     } else if (op == HCCL_REDUCE_PROD) {
         for (u64 j = 0; j < count; ++j) {
-            n = ((int)pow(val % 128, rank_size));  // 大于128取127
+            n = ((int)pow(val % 128, rank_size));  //大于128取127
             if (n > 127) {
                 n = 127;
             }
-            tmp[j] = n;  // 大于128取127
+            tmp[j] = n;  //大于128取127
         }
     } else if (op == HCCL_REDUCE_MIN || op == HCCL_REDUCE_MAX) {
         for (u64 j = 0; j < count; ++j) {
@@ -420,7 +420,7 @@ int alltoall_check_result_bfp16(void const *check_buf, u64 *recv_counts, u64 *re
 int hccl_alltoallv_check_result(void *check_buf, u64 *recv_counts, u64 *recv_disp, int rank_id, int rank_size,
                                 int dtype) {
     int ret = 0;
-    if (rank_size < 1)  // 接收数据为0则不进行数据校验
+    if (rank_size < 1)  //接收数据为0则不进行数据校验
     {
         return ret;
     }
@@ -448,6 +448,7 @@ std::map<int, HostBufInitFunc> functionMap
 std::map<int, ReduceCheckBufInitFunc> functionReduceMap
     = {std::pair<int, ReduceCheckBufInitFunc>(HCCL_DATA_TYPE_FP32, reduce_check_buf_init_fp32),
        std::pair<int, ReduceCheckBufInitFunc>(HCCL_DATA_TYPE_INT8, reduce_check_buf_init_int8),
+       std::pair<int, ReduceCheckBufInitFunc>(HCCL_DATA_TYPE_UINT8, reduce_check_buf_init_int8),
        std::pair<int, ReduceCheckBufInitFunc>(HCCL_DATA_TYPE_INT32, reduce_check_buf_init_int32),
        std::pair<int, ReduceCheckBufInitFunc>(HCCL_DATA_TYPE_FP16, reduce_check_buf_init_fp16),
        std::pair<int, ReduceCheckBufInitFunc>(HCCL_DATA_TYPE_INT16, reduce_check_buf_init_int16),

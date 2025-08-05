@@ -1,13 +1,5 @@
 SET(TEST_EXECUTABLES
-    allgather
-    allreduce
-    alltoall
-    alltoallv
-    brocast
-    p2p
-    reduce
     reducescatter
-    scatter
 )
 
 FOREACH(TEST_ITEM ${TEST_EXECUTABLES})

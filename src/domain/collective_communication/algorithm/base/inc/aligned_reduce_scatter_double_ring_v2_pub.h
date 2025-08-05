@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alg_template_base_pub.h"
+#include "hccl_types.h"
 #include "reducer_pub.h"
 #include "sender_pub.h"
 
@@ -40,22 +41,17 @@ class AlignedReduceScatterDoubleRingv2 : public AlgTemplateBase {
 
     HcclResult RunInitStage(const u32 rank, const u32 rankSize);
     HcclResult RunLoopStage(const u32 rank, const u32 rankSize, u32 step, u32 totalStep);
+    HcclResult RunFinalStage(const u32 rank, const u32 rankSize);
 
-    HcclResult GetMemBlock(DeviceMem &memBlock, bool cclBuffer, u32 blockId, u64 blockSize, LINK link);
-    HcclResult GetRemoteUserMemBlock(DeviceMem &memBlock, LINK link, u32 blockId, u64 blockSize = 0);
-    HcclResult GetRemoteTempMemBlock(DeviceMem &memBlock, LINK link, u32 blockId, u64 blockSize = 0);
-    HcclResult GetLocalUserMemBlock(DeviceMem &memBlock, u32 blockId, u64 blockSize = 0);
-    HcclResult GetLocalTempMemBlock(DeviceMem &memBlock, u32 blockId, u64 blockSize = 0);
+    HcclResult GetMemBlock(DeviceMem &memBlock, void *memPtr, u32 blockId = 0, u64 blockSize = 0);
+    HcclResult GetMemBlock(DeviceMem &memBlock, LINK link, u32 blockId = 0, u64 blockSize = 0);
 
-    HcclResult RunReduceAsync(DeviceMem const &src, DeviceMem &dst, Stream &stream, const LINK &link);
+    HcclResult RunReduceAsync(Stream &stream, LINK link, u32 blockId = 0, u64 blockSize = 0);
     HcclResult RunMemcpyAsync(DeviceMem const &src, DeviceMem &dst, Stream &stream);
 
-    HcclResult ExecEmptyTasks();
-    HcclResult MainStreamPost();
-    HcclResult SubStreamWait();
-    HcclResult SubStreamPost();
-    HcclResult MainStreamWait();
-    HcclResult Barrier(Stream &stream);
+    HcclResult StreamSynchronous();
+    HcclResult TransferReady();
+    HcclResult TransferDone();
 
     u32 userRank_;
     u64 reduceAttr_;

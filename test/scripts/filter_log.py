@@ -65,14 +65,11 @@ def main(log_file):
         lines = f.readlines()
     dir_path = os.path.dirname(log_file)
     base_name = os.path.basename(log_file)
-    filtered_file = os.path.join(dir_path, base_name.replace(".log", "_filtered.log"))
-    formatted_file = os.path.join(dir_path, base_name.replace(".log", "_formatted.log"))
-    with open(filtered_file, "w+") as hccl_f, open(formatted_file, "w+") as full_file:
+    with open(os.path.join(dir_path, base_name.replace(".log", "_filtered.log")), "w+") as f:
         for line in tqdm(lines):
             log_object = logObject(line)
             if log_object.user_code:
-                hccl_f.write(str(log_object))
-            full_file.write(str(log_object) if log_object.status else log_object.line)
+                f.write(str(log_object))
             if log_object.error:
                 prt_error += 1
         if prt_error > 0:

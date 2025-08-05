@@ -36,7 +36,7 @@ IndentWidth: 4
 ColumnLimit: 120
 
 # Automatically sorts #include directives.
-SortIncludes: true
+SortIncludes: false
 
 # Determines the indentation style within namespaces.
 # 'All' means that all code within namespaces will be indented.

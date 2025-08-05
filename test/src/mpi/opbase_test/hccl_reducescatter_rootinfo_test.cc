@@ -10,15 +10,17 @@
 #include <vector>
 #include "hccl_check_buf_init.h"
 #include "hccl_opbase_rootinfo_base.h"
+#include "hccl_test_common.h"
 
 using namespace hccl;
-HcclTest* init_opbase_ptr(HcclTest* opbase) {
+HcclTest *init_opbase_ptr(HcclTest *opbase) {
     opbase = new HcclOpBaseReducescatterTest();
     opbase->need_ranksize_alignment = true;
+
     return opbase;
 }
 
-void delete_opbase_ptr(HcclTest* opbase) {
+void delete_opbase_ptr(HcclTest *opbase) {
     delete opbase;
     opbase = nullptr;
     return;
@@ -29,17 +31,15 @@ HcclOpBaseReducescatterTest::HcclOpBaseReducescatterTest() : HcclOpBaseTest() {
     host_buf = nullptr;
     recv_buff_temp = nullptr;
     check_buf = nullptr;
-    send_buff = nullptr;
-    recv_buff = nullptr;
 }
 
 HcclOpBaseReducescatterTest::~HcclOpBaseReducescatterTest() {}
 
 int HcclOpBaseReducescatterTest::init_buf_val() {
-    // 初始化校验内存
-    ACLCHECK(aclrtMallocHost((void**)&check_buf, malloc_kSize));
+    //初始化校验内存
+    ACLCHECK(aclrtMallocHost((void **)&check_buf, malloc_kSize));
     if (op_type == HCCL_REDUCE_PROD || dtype == HCCL_DATA_TYPE_INT8) {
-        hccl_reduce_check_buf_init((char*)check_buf, data->count, dtype, op_type, val, rank_size);
+        hccl_reduce_check_buf_init((char *)check_buf, data->count, dtype, op_type, val, rank_size);
     } else {
         hccl_reduce_check_buf_init(check_buf, data->count, dtype, op_type, rank_id + 1, rank_size);
     }
@@ -47,29 +47,30 @@ int HcclOpBaseReducescatterTest::init_buf_val() {
 }
 
 int HcclOpBaseReducescatterTest::check_buf_result() {
-    // 获取输出内存
-    ACLCHECK(aclrtMallocHost((void**)&recv_buff_temp, malloc_kSize));
+    //获取输出内存
+    ACLCHECK(aclrtMallocHost((void **)&recv_buff_temp, malloc_kSize));
     ACLCHECK(
-        aclrtMemcpy((void*)recv_buff_temp, malloc_kSize, (void*)recv_buff, malloc_kSize, ACL_MEMCPY_DEVICE_TO_HOST));
+        aclrtMemcpy((void *)recv_buff_temp, malloc_kSize, (void *)recv_buff, malloc_kSize, ACL_MEMCPY_DEVICE_TO_HOST));
 
     int ret = 0;
     switch (dtype) {
         case HCCL_DATA_TYPE_FP32:
-            ret = check_buf_result_float((char*)recv_buff_temp, (char*)check_buf, data->count);
+            ret = check_buf_result_float((char *)recv_buff_temp, (char *)check_buf, data->count);
             break;
         case HCCL_DATA_TYPE_INT8:
-            ret = check_buf_result_int8((char*)recv_buff_temp, (char*)check_buf, data->count);
+        case HCCL_DATA_TYPE_UINT8:
+            ret = check_buf_result_int8((char *)recv_buff_temp, (char *)check_buf, data->count);
             break;
         case HCCL_DATA_TYPE_INT32:
-            ret = check_buf_result_int32((char*)recv_buff_temp, (char*)check_buf, data->count);
+            ret = check_buf_result_int32((char *)recv_buff_temp, (char *)check_buf, data->count);
             break;
         case HCCL_DATA_TYPE_FP16:
         case HCCL_DATA_TYPE_INT16:
         case HCCL_DATA_TYPE_BFP16:
-            ret = check_buf_result_half((char*)recv_buff_temp, (char*)check_buf, data->count);
+            ret = check_buf_result_half((char *)recv_buff_temp, (char *)check_buf, data->count);
             break;
         case HCCL_DATA_TYPE_INT64:
-            ret = check_buf_result_int64((char*)recv_buff_temp, (char*)check_buf, data->count);
+            ret = check_buf_result_int64((char *)recv_buff_temp, (char *)check_buf, data->count);
             break;
         default:
             ret++;
@@ -91,38 +92,30 @@ void HcclOpBaseReducescatterTest::cal_execution_time(float time) {
     return;
 }
 
-int HcclOpBaseReducescatterTest::destory_check_buf() {
-    ACLCHECK(aclrtFreeHost(recv_buff_temp));
-    ACLCHECK(aclrtFreeHost(check_buf));
-    return 0;
+size_t HcclOpBaseReducescatterTest::init_malloc_Ksize_by_data() {
+    data->count = (data->count + rank_size - 1) / rank_size;
+    return data->count * data->type_size;
 }
 
-int HcclOpBaseReducescatterTest::hccl_op_base_test()  // 主函数
+void HcclOpBaseReducescatterTest::init_send_recv_size_by_data(size_t &send_bytes, size_t &recv_bytes) {
+    send_bytes = malloc_kSize * rank_size;
+    recv_bytes = malloc_kSize;
+}
+int HcclOpBaseReducescatterTest::hccl_op_base_test()  //主函数
 {
-    // 获取数据量和数据类型
-    init_data_count();
-
-    data->count = (data->count + rank_size - 1) / rank_size;
-    malloc_kSize = data->count * data->type_size;
-
-    // 申请集合通信操作的内存
-    ACLCHECK(aclrtMalloc((void**)&send_buff, malloc_kSize * rank_size, ACL_MEM_MALLOC_HUGE_FIRST));
-    ACLCHECK(aclrtMalloc((void**)&recv_buff, malloc_kSize, ACL_MEM_MALLOC_HUGE_FIRST));
-
     is_data_overflow();
-
-    // 初始化输入内存
-    ACLCHECK(aclrtMallocHost((void**)&host_buf, malloc_kSize * rank_size));
+    //初始化输入内存
+    ACLCHECK(aclrtMallocHost((void **)&host_buf, malloc_kSize * rank_size));
     if (op_type == HCCL_REDUCE_PROD || dtype == HCCL_DATA_TYPE_INT8) {
-        hccl_host_buf_init((char*)host_buf, data->count * rank_size, dtype, val);
+        hccl_host_buf_init((char *)host_buf, data->count * rank_size, dtype, val);
     } else {
         for (int i = 0; i < rank_size; ++i) {
-            hccl_host_buf_init(((char*)host_buf + i * malloc_kSize), data->count, dtype,
+            hccl_host_buf_init(((char *)host_buf + i * malloc_kSize), data->count, dtype,
                                i + 1);  //+ i * malloc_kSize 跳到下一块内存中，写数据
         }
     }
 
-    ACLCHECK(aclrtMemcpy((void*)send_buff, malloc_kSize * rank_size, (void*)host_buf, malloc_kSize * rank_size,
+    ACLCHECK(aclrtMemcpy((void *)send_buff, malloc_kSize * rank_size, (void *)host_buf, malloc_kSize * rank_size,
                          ACL_MEMCPY_HOST_TO_DEVICE));
 
     // 准备校验内存
@@ -130,39 +123,50 @@ int HcclOpBaseReducescatterTest::hccl_op_base_test()  // 主函数
         ACLCHECK(init_buf_val());
     }
 
-    // 执行集合通信操作
+    //执行集合通信操作
     for (int j = 0; j < warmup_iters; ++j) {
-        HCCLCHECK(HcclReduceScatter((void*)send_buff, (void*)recv_buff, data->count, (HcclDataType)dtype,
+        HCCLCHECK(HcclReduceScatter((void *)send_buff, (void *)recv_buff, data->count, (HcclDataType)dtype,
                                     (HcclReduceOp)op_type, hccl_comm, stream));
     }
 
-    ACLCHECK(aclrtRecordEvent(start_event, stream));
-
+    float time, totalTime = 0;
     for (int i = 0; i < iters; ++i) {
-        HCCLCHECK(HcclReduceScatter((void*)send_buff, (void*)recv_buff, data->count, (HcclDataType)dtype,
-                                    (HcclReduceOp)op_type, hccl_comm, stream));
+        ACLCHECK(aclrtMemcpy(          //
+            (void *)send_buff,         //
+            malloc_kSize * rank_size,  //
+            (void *)host_buf,          //
+            malloc_kSize * rank_size,  //
+            ACL_MEMCPY_HOST_TO_DEVICE  //
+            ));
+        ACLCHECK(aclrtMemset(recv_buff, malloc_kSize, 0, malloc_kSize));
+        ACLCHECK(aclrtRecordEvent(start_event, stream));
+        HCCLCHECK(HcclReduceScatter(  //
+            (void *)send_buff,        //
+            (void *)recv_buff,        //
+            data->count,              //
+            (HcclDataType)dtype,      //
+            (HcclReduceOp)op_type,    //
+            hccl_comm,                //
+            stream                    //
+            ));
+        ACLCHECK(aclrtRecordEvent(end_event, stream));
+        ACLCHECK(aclrtSynchronizeStream(stream));
+        ACLCHECK(aclrtEventElapsedTime(&time, start_event, end_event));
+        totalTime += time;
     }
-    // 等待stream中集合通信任务执行完成
-    ACLCHECK(aclrtRecordEvent(end_event, stream));
-
-    ACLCHECK(aclrtSynchronizeStream(stream));
-
-    float time;
-    ACLCHECK(aclrtEventElapsedTime(&time, start_event, end_event));
 
     if (check == 1) {
+        if (enable_zero_copy && (iters || warmup_iters)) {
+            ACLCHECK(aclrtMemcpy((void *)send_buff, malloc_kSize * rank_size, (void *)host_buf,
+                                 malloc_kSize * rank_size, ACL_MEMCPY_HOST_TO_DEVICE));
+            HCCLCHECK(HcclReduceScatter((void *)send_buff, (void *)recv_buff, data->count, (HcclDataType)dtype,
+                                        (HcclReduceOp)op_type, hccl_comm, stream));
+            ACLCHECK(aclrtSynchronizeStream(stream));
+        }
         ACLCHECK(check_buf_result());  // 校验计算结果
     }
 
-    cal_execution_time(time);
-
-    // 销毁集合通信内存资源
-    ACLCHECK(aclrtFree(send_buff));
-    ACLCHECK(aclrtFree(recv_buff));
-    ACLCHECK(aclrtFreeHost(host_buf));
-    if (check == 1) {
-        ACLCHECK(destory_check_buf());
-    }
+    cal_execution_time(totalTime);
     return 0;
 }
 

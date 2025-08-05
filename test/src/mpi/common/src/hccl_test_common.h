@@ -1,18 +1,17 @@
 #ifndef __HCCL_TEST_COMMON_H_
 #define __HCCL_TEST_COMMON_H_
-#include <vector>
 #include <ctype.h>
 #include <getopt.h>
+#include <hccl/hccl_types.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <vector>
 #include "acl/acl.h"
-#include "hccl/hccl.h"
 #include "acl/acl_prof.h"
-#include <hccl/hccl_types.h>
-
+#include "hccl/hccl.h"
 
 #undef INT_MAX
 #define INT_MAX __INT_MAX__
@@ -36,7 +35,9 @@ struct DataSize {
     u64 type_size;
 };
 
-int const SERVER_MAX_DEV_NUM = 8;
+constexpr int SERVER_MAX_DEV_NUM = 8;
+constexpr int BUF_ALGIN_SIZE = 512;
+constexpr int BUF_ALGIN_LINE = 1024 * 1024;
 
 #define ACLCHECK(cmd)                                                                                       \
     do {                                                                                                    \
@@ -77,7 +78,7 @@ class HcclTest {
     static struct option longopts[];
 
     int parse_opt(int opt);
-    int parse_cmd_line(int argc, char* argv[]);
+    int parse_cmd_line(int argc, char *argv[]);
 
     int check_data_count();
     int check_cmd_line();
@@ -85,38 +86,66 @@ class HcclTest {
     // 计算当前进程rank号, 同一个服务器内的rank从0开始编号[0,nDev-1]
     int get_mpi_proc();
 
-    int getAviDevs(char const* devs, std::vector<int>& dev_ids);
+    int getAviDevs(char const *devs, std::vector<int> &dev_ids);
 
     virtual int hccl_op_base_test();
+    virtual void init_data_count() {}
+    virtual int destory_alloc_buf();  // 销毁集合通信内存资源
+    virtual int init_hcclComm();
 
-    int init_hcclComm();
+    int opbase_test_by_data_size();
 
-    int opbase_test_by_data_size(HcclTest* hccl_test);
-
-    int destory_hcclComm();
+    virtual int destory_hcclComm();
 
     int get_env_resource();
     int release_env_resource();
 
+    int start_test();
+
+   protected:
+    virtual size_t init_malloc_Ksize_by_data() { return 0; }
+    virtual void init_send_recv_size_by_data(size_t &send_bytes, size_t &recv_bytes) {
+        send_bytes = 0;
+        recv_bytes = 0;
+    }
+    void get_buff_size(size_t &send_bytes, size_t &recv_bytes);
+    // 如果不需要初始化send or recv，则返回0
+    int prepare_zero_copy(size_t const &send_bytes, size_t const &recv_bytes);
+    int alloc_hccl_send_recv_buffer(void *&send_buff, size_t const &send_bytes, void *&recv_buff,
+                                    size_t const &recv_bytes);
+    int free_send_recv_buff_and_disable_local_buffer();
+
    private:
     int set_device_sat_mode();
+    int device_init();
+    bool IsSupportRootInfo();
 
    public:
-    DataSize* data;
+    DataSize *data{nullptr};
+    void *vir_ptr{nullptr};
+    bool enable_zero_copy{false};
+    size_t malloc_kSize{0};
+    void *send_buff{nullptr};
+    void *recv_buff{nullptr};
+    std::vector<std::pair<void *, aclrtDrvMemHandle>> phy_alloc_mem_handle;
+    aclrtPhysicalMemProp prop;
+    size_t granularity{128};                      // 默认128 Byte
+    size_t physicalGranularity{2 * 1024 * 1024};  // zero_copy默认对齐2M
+
     long data_parsed_begin = 64 * 1024 * 1024;
     long data_parsed_end = 64 * 1024 * 1024;
     int64_t temp_step_bytes = 0;
     int iters = 20;
     int op_type = HCCL_REDUCE_SUM;
     int dtype = HCCL_DATA_TYPE_FP32;
-    int warmup_iters = 5;
+    int warmup_iters = 10;
     int check = 1;
     u32 dev_count = 0;
     int stepfactor_flag = 0;
     int stepbytes_flag = 0;
     int op_flag = 0;
     int root_rank = 0;
-    int dev_id = 0;
+    uint32_t dev_id = 0;
     int rank_id = 0;
     int rank_size = 0;
 
@@ -139,7 +168,7 @@ class HcclTest {
     int local_rank = 0;
     int npus = -1;
     int profiling_flag = 0;
-    aclprofConfig* profiling_config = NULL;
+    aclprofConfig *profiling_config = NULL;
     int npus_flag = 0;
 };
 }  // namespace hccl

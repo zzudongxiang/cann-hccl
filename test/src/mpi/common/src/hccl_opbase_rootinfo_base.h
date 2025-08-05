@@ -27,30 +27,26 @@ class HcclOpBaseTest : public HcclTest {
     HcclOpBaseTest();
     virtual ~HcclOpBaseTest();
 
-    virtual int hccl_op_base_test();  // 主函数
-    virtual void init_data_count();   // 初始化malloc_kSize
+    virtual int hccl_op_base_test();  //主函数
+    virtual void init_data_count();   //初始化malloc_kSize
     virtual void no_verification();
     virtual void is_data_overflow();
     virtual void is_initdata_overflow();
-    virtual void print_execution_time(double average_time_us, double algorithm_bandwith_GBytes_s);  // 打印耗时
+    virtual void print_execution_time(double average_time_us, double algorithm_bandwith_GBytes_s);  //打印耗时
+
+    virtual int destory_alloc_buf() override;
 
    public:
-    void *send_buff;
-    void *recv_buff;
-    u64 malloc_kSize = 0;
     void *host_buf;
     void *recv_buff_temp;
     void *check_buf;
     int check_err = 0;
-    int val = 2;  // 校验参数
+    int val = 2;  //校验参数
 
    private:
-    virtual int init_buf_val();  // （初始化host_buf，初始化check_buf，拷贝到send_buf） 其中需要调用hccl_host_buf_init
-    // （recv_buf拷贝到recvbufftemp,并且校验正确性）需要调用check_buf_init，校验正确性要调用check_buf_result_float
-    virtual int check_buf_result();
-
-    virtual int destory_check_buf();  // 校验内存销毁
-
+    virtual int init_buf_val();  //（初始化host_buf，初始化check_buf，拷贝到send_buf） 其中需要调用hccl_host_buf_init
+    virtual int
+    check_buf_result();  //（recv_buf拷贝到recvbufftemp,并且校验正确性）需要调用check_buf_init，校验正确性要调用check_buf_result_float
     char const *data_size = {"data_size(Bytes):"};
     char const *aveg_time = {"aveg_time(us):"};
     char const *alg_bandwidth = {"alg_bandwidth(GB/s):"};

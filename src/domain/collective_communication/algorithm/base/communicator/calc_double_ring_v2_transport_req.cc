@@ -18,55 +18,53 @@ HcclResult CalcDoubleRingV2TransportReq::CalcTransportRequest(  //
     std::vector<SingleSubCommTransport> &commTransport,         //
     u32 subUserRankRoot                                         //
 ) {
-    // 获取网络平面数量
-    u32 planeSize = commParaInfo.meshSinglePlane ? 1 : subCommPlaneVector_.size();
-    commTransport.resize(planeSize);
+    // 只有一个网络平面, 所以commPlaneId固定为0
+    auto commPlaneId = 0;
+    commTransport.resize(1);
 
-    for (u32 planeIndex = 0; planeIndex < planeSize; planeIndex++) {
-        // 获取rankSize, DoubleRingV2至少需要 4 个节点
-        u32 rankSize = subCommPlaneVector_[planeIndex].size();
-        CHK_PRT_RET(                                                                                    //
-            rankSize < 4,                                                                               //
-            HCCL_ERROR(                                                                                 //
-                "[CalcDoubleRingV2TransportReq]rankSize_[%u] is not support to create double ring v2",  //
-                rankSize                                                                                //
-                ),                                                                                      //
-            HCCL_E_PARA                                                                                 //
-        );
+    // 获取rankSize, DoubleRingV2至少需要 4 个节点
+    u32 rankSize = subCommPlaneVector_[commPlaneId].size();
+    CHK_PRT_RET(                                                                                    //
+        rankSize < 4,                                                                               //
+        HCCL_ERROR(                                                                                 //
+            "[CalcDoubleRingV2TransportReq]rankSize_[%u] is not support to create double ring v2",  //
+            rankSize                                                                                //
+            ),                                                                                      //
+        HCCL_E_PARA                                                                                 //
+    );
 
-        // 准备当前网络平面的链路资源
-        SingleSubCommTransport &subCommTransport = commTransport[planeIndex];
-        subCommTransport.transportRequests.resize(rankSize);
+    // 准备当前网络平面的链路资源
+    SingleSubCommTransport &subCommTransport = commTransport[commPlaneId];
+    subCommTransport.transportRequests.resize(rankSize);
 
-        // 准备DoubleRingV2的HCCS下一跳链路
-        u32 hccsNextRank = (userRank_ + 2) % rankSize;
-        u32 hccsPrevRank = (userRank_ + rankSize - 2) % rankSize;
-        u32 sioPeerRank = userRank_ % 2 == 0 ? (userRank_ + 1) % rankSize : (userRank_ + rankSize - 1) % rankSize;
-        std::map<u32, TransportLinkType> rankMap = {
-            {hccsNextRank, TransportLinkType::HCCS},  //
-            {hccsPrevRank, TransportLinkType::HCCS},  //
-            {sioPeerRank, TransportLinkType::SIO}     //
-        };
-        for (u32 rankIndex = 0; rankIndex < rankSize; rankIndex++) {
-            TransportRequest &transport = subCommTransport.transportRequests[rankIndex];
-            if (rankMap.find(rankIndex) != rankMap.end()) {
-                transport.isValid = true;
-                transport.localUserRank = userRank_;
-                transport.remoteUserRank = rankIndex;
-                transport.inputMemType = inputMemType;
-                transport.outputMemType = outputMemType;
-                transport.linkType = rankMap[rankIndex];
-            } else if (rankIndex == userRank_) {
-                // TODO: 未来把Chiplet上的HCCS链路放在这部分
-                transport.isValid = false;
-            } else {
-                transport.isValid = false;
-            }
-            HCCL_DEBUG(                                                                                               //
-                "[CalcDoubleRingV2TransportReq]planeIndex[%u] userRank[%u] remoteRank[%u] isValid[%u] linkType[%d]",  //
-                planeIndex, userRank_, rankIndex, transport.isValid, transport.linkType                               //
-            );
+    // 准备DoubleRingV2的HCCS下一跳链路
+    u32 hccsNextRank = (userRank_ + 2) % rankSize;
+    u32 hccsPrevRank = (userRank_ + rankSize - 2) % rankSize;
+    u32 sioPeerRank = userRank_ % 2 == 0 ? (userRank_ + 1) % rankSize : (userRank_ + rankSize - 1) % rankSize;
+    std::map<u32, TransportLinkType> rankMap = {
+        {hccsNextRank, TransportLinkType::HCCS},  //
+        {hccsPrevRank, TransportLinkType::HCCS},  //
+        {sioPeerRank, TransportLinkType::SIO}     //
+    };
+    for (u32 rankIndex = 0; rankIndex < rankSize; rankIndex++) {
+        TransportRequest &transport = subCommTransport.transportRequests[rankIndex];
+        if (rankMap.find(rankIndex) != rankMap.end()) {
+            transport.isValid = true;
+            transport.localUserRank = userRank_;
+            transport.remoteUserRank = rankIndex;
+            transport.inputMemType = inputMemType;
+            transport.outputMemType = outputMemType;
+            transport.linkType = rankMap[rankIndex];
+        } else if (rankIndex == userRank_) {
+            // TODO: 未来把Chiplet上的HCCS链路放在这部分
+            transport.isValid = false;
+        } else {
+            transport.isValid = false;
         }
+        HCCL_DEBUG(                                                                                //
+            "[CalcDoubleRingV2TransportReq]userRank[%u] remoteRank[%u] isValid[%u] linkType[%d]",  //
+            userRank_, rankIndex, transport.isValid, transport.linkType                            //
+        );
     }
     return HCCL_SUCCESS;
 }

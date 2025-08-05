@@ -1,11 +1,11 @@
+#include "hccl_check_common.h"
+#include <dlfcn.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <chrono>
 #include <climits>
-#include <dlfcn.h>
 #include <iostream>
-#include <sys/wait.h>
-#include <sys/syscall.h>
 #include "hccl_test_common.h"
-#include "hccl_check_common.h"
 
 int check_buf_result_float(void const *result_buf, void const *check_buf, u64 count) {
     u64 i = 0;  // j = 0;

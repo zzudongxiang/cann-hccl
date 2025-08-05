@@ -1,24 +1,21 @@
-#include <cmath>
-#include <chrono>
-#include <string>
+#include "hccl_opbase_rootinfo_base.h"
+#include <hccl/hccl_types.h>
 #include <math.h>
 #include <stdio.h>
-#include <cstdint>
 #include <unistd.h>
-#include <hccl/hccl_types.h>
-#include "hccl_opbase_rootinfo_base.h"
-
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <string>
 
 namespace hccl {
 HcclOpBaseTest::HcclOpBaseTest() {
     host_buf = nullptr;
     recv_buff_temp = nullptr;
     check_buf = nullptr;
-    send_buff = nullptr;
-    recv_buff = nullptr;
 }
 
-HcclOpBaseTest::~HcclOpBaseTest() {}
+HcclOpBaseTest::~HcclOpBaseTest() { destory_alloc_buf(); }
 
 int HcclOpBaseTest::hccl_op_base_test() { return 0; }
 
@@ -76,7 +73,7 @@ int HcclOpBaseTest::init_buf_val() { return 0; }
 int HcclOpBaseTest::check_buf_result() { return 0; }
 
 void HcclOpBaseTest::no_verification() {
-    check = 0;  // 不进行校验
+    check = 0;  //不进行校验
     if (rank_id == root_rank && print_dump) {
         printf("Warning: The calculation result overflows, No verification is performed.\n");
         print_dump = false;
@@ -86,7 +83,7 @@ void HcclOpBaseTest::no_verification() {
 
 void HcclOpBaseTest::is_initdata_overflow() {
     if ((dtype == HCCL_DATA_TYPE_INT8 || dtype == HCCL_DATA_TYPE_UINT8) && rank_size >= 128) {
-        check = 0;  // 不进行校验
+        check = 0;  //不进行校验
         if (rank_id == root_rank && print_dump) {
             printf("Warning: The initdata overflows, No verification is performed.\n");
             print_dump = false;
@@ -122,7 +119,7 @@ void HcclOpBaseTest::is_data_overflow() {
 }
 
 void HcclOpBaseTest::print_execution_time(double average_time_us, double algorithm_bandwith_GBytes_s) {
-    // 不开启结果校验场景
+    //不开启结果校验场景
     if (check == 0) {
         if (rank_id == root_rank) {
             if (print_header) {
@@ -162,5 +159,19 @@ void HcclOpBaseTest::print_execution_time(double average_time_us, double algorit
     return;
 }
 
-int HcclOpBaseTest::destory_check_buf() { return 0; }
+int HcclOpBaseTest::destory_alloc_buf() {
+    if (host_buf != nullptr) {
+        ACLCHECK(aclrtFreeHost(host_buf));
+        host_buf = nullptr;
+    }
+    if (recv_buff_temp != nullptr) {
+        ACLCHECK(aclrtFreeHost(recv_buff_temp));
+        recv_buff_temp = nullptr;
+    }
+    if (check_buf != nullptr) {
+        ACLCHECK(aclrtFreeHost(check_buf));
+        check_buf = nullptr;
+    }
+    return 0;
+}
 }  // namespace hccl

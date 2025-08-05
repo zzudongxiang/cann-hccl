@@ -10,15 +10,17 @@ class HcclOpBaseAlltoallvTest : public HcclOpBaseTest {
    public:
     HcclOpBaseAlltoallvTest();
     virtual ~HcclOpBaseAlltoallvTest();
-    virtual int hccl_op_base_test();  // 主函数
+    virtual int hccl_op_base_test() override;
+
+   protected:
+    size_t init_malloc_Ksize_by_data() override;
+    void init_send_recv_size_by_data(size_t &send_bytes, size_t &recv_bytes) override;
 
    private:
     void malloc_send_recv_buf();
-    virtual int
-    check_buf_result();  // （recv_buf拷贝到recvbufftemp,并且校验正确性）需要调用check_buf_init，校验正确性要调用check_buf_result_float
+    virtual int check_buf_result() override;
     void free_send_recv_buf();
-    void cal_execution_time(float time);  // 统计耗时
-    virtual int destory_check_buf();      // 集合通信销毁
+    void cal_execution_time(float time);
 
     unsigned long long *send_counts;
     unsigned long long *send_disp;

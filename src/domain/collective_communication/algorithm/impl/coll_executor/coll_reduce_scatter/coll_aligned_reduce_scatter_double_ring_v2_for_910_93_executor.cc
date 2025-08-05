@@ -150,41 +150,13 @@ HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcStreamNum(u
 HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcCommInfo(  //
     std::vector<LevelNSubCommTransport>& opTransport                            //
 ) {
-    TransportMemType inputType = TransportMemType::PARAM_INPUT;       // Link对端的InputBuffer是sendBuffer
-    TransportMemType outputType = TransportMemType::CCL_INPUT;        // Link对端的OutputBuffer是cclInput
-    CHK_RET(CalcLevel0CommInfo(inputType, outputType, opTransport));  // Level0/单节点内: 采用DoubleRingV2拓扑建链
-    CHK_RET(CalcLevel1CommInfo(inputType, outputType, opTransport));  // Level1/超节点内: 采用Ring拓扑建链
-    CHK_RET(CalcLevel2CommInfo(inputType, outputType, opTransport));  // Level2/超节点间: 采用Ring拓扑建链
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcLevel0CommInfo(  //
-    TransportMemType inputType,                                                       //
-    TransportMemType outputType,                                                      //
-    std::vector<LevelNSubCommTransport>& opTransport                                  //
-) {
-    CommParaInfo commParaLevel0(COMM_LEVEL0, CommType::COMM_TAG_DOUBLE_RING_V2);
-    commParaLevel0.meshSinglePlane = true;
+    TransportMemType inputType = TransportMemType::PARAM_INPUT;    // Link对端的InputBuffer是sendBuffer
+    TransportMemType outputType = TransportMemType::PARAM_OUTPUT;  // 在DoubleRingV2中并未用到该Buffer
+    CommParaInfo commParaLevel0(COMM_LEVEL0, CommType::COMM_TAG_DOUBLE_RING_V2);  // Level0/单节点内
+    CommParaInfo commParaLevel1(COMM_LEVEL1, CommType::COMM_TAG_RING_INNER);      // Level1/超节点内
+    CommParaInfo commParaLevel2(COMM_LEVEL2, CommType::COMM_TAG_RING_INNER);      // Level2/超节点间
     CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0], inputType, outputType));
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcLevel1CommInfo(  //
-    TransportMemType inputType,                                                       //
-    TransportMemType outputType,                                                      //
-    std::vector<LevelNSubCommTransport>& opTransport                                  //
-) {
-    CommParaInfo commParaLevel1(COMM_LEVEL1, CommType::COMM_TAG_RING_INNER);
     CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel1, opTransport[COMM_LEVEL1], inputType, outputType));
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollAlignedReduceScatterDoubleRingv2For91093Executor::CalcLevel2CommInfo(  //
-    TransportMemType inputType,                                                       //
-    TransportMemType outputType,                                                      //
-    std::vector<LevelNSubCommTransport>& opTransport                                  //
-) {
-    CommParaInfo commParaLevel2(COMM_LEVEL2, CommType::COMM_TAG_RING_INNER);
     CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel2, opTransport[COMM_LEVEL2], inputType, outputType));
     return HCCL_SUCCESS;
 }

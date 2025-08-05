@@ -1,19 +1,17 @@
 #ifndef _HCCL_CHECK_COMMOM_H_
 #define _HCCL_CHECK_COMMOM_H_
-#include <cmath>
-#include <vector>
-#include <chrono>
-#include <string>
+#include <hccl/hccl_types.h>
 #include <math.h>
 #include <stdio.h>
-#include <cstdint>
 #include <unistd.h>
-#include <hccl/hccl_types.h>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
 #include "hccl_test_common.h"
 
-// #ifdef USE_HCCL_API
-
-// 浮点数计算精度，当前算误差百分比
+//浮点数计算精度，当前算误差百分比
 #define HCCL_EPSION_FLOAT 0.000001
 
 extern int check_buf_result_float(void const* result_buf, void const* check_buf, unsigned long long count);

@@ -14,16 +14,17 @@ class HcclOpBaseAllreduceTest : public HcclOpBaseTest {
    public:
     HcclOpBaseAllreduceTest();
     virtual ~HcclOpBaseAllreduceTest();
-    virtual int hccl_op_base_test();  // 主函数
+    virtual int hccl_op_base_test() override;
     void is_data_overflow() override;
 
+   protected:
+    size_t init_malloc_Ksize_by_data() override;
+    void init_send_recv_size_by_data(size_t &send_bytes, size_t &recv_bytes) override;
+
    private:
-    // （初始化host_buf，初始化check_buf，拷贝到send_buf） 其中需要调用hccl_host_buf_init
-    virtual int init_buf_val();
-    // （recv_buf拷贝到recvbufftemp,并且校验正确性）需要调用check_buf_init，校验正确性要调用check_buf_result_float
-    virtual int check_buf_result();
-    void cal_execution_time(float time);  // 统计耗时
-    virtual int destory_check_buf();      // 集合通信销毁
+    virtual int init_buf_val() override;
+    virtual int check_buf_result() override;
+    void cal_execution_time(float time);
 };
 }  // namespace hccl
 #endif
