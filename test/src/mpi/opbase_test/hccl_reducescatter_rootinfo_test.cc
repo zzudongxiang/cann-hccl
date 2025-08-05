@@ -139,6 +139,7 @@ int HcclOpBaseReducescatterTest::hccl_op_base_test()  //主函数
             ACL_MEMCPY_HOST_TO_DEVICE  //
             ));
         ACLCHECK(aclrtMemset(recv_buff, malloc_kSize, 0, malloc_kSize));
+        ACLCHECK(HcclBarrier(hccl_comm, stream));
         ACLCHECK(aclrtRecordEvent(start_event, stream));
         HCCLCHECK(HcclReduceScatter(  //
             (void *)send_buff,        //
