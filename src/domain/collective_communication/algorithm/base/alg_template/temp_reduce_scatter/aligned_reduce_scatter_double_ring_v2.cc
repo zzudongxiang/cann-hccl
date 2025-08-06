@@ -80,12 +80,118 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunAsync(  //
     CHK_RET(CheckParameters(rank, rankSize, links));
     CHK_RET(InitializedLinks(rank, rankSize, links));
 
+#if 1 // 使用提前编排好的kernelStageArgs_
+
+    struct RunAsyncArg {
+        DeviceMem src;
+        DeviceMem dst;
+        Stream stream;
+        LINK link;
+    };
+
+    std::vector<std::vector<RunAsyncArg>> kernelStageArgs_;
+
+    {
+        // initStage
+        u32 sioBlockId = (rank + 2) % rankSize;
+        u32 hccsBlockId = (rank + 4) % rankSize;
+        std::vector<RunAsyncArg> args;
+        {
+            // mainStream
+            DeviceMem src, dst;
+            CHK_RET(GetMemBlock(src, sioPeer_, sioBlockId));
+            CHK_RET(GetMemBlock(dst, opInfo_->inputAddr, sioBlockId));
+            RunAsyncArg arg = {src, dst, mainStream_, sioPeer_};
+            args.push_back(arg);
+        }
+        {
+            // subStream
+            DeviceMem src, dst;
+            CHK_RET(GetMemBlock(src, sioPeer_, hccsBlockId));  // TODO: 改为hccsPeer_
+            CHK_RET(GetMemBlock(dst, opInfo_->inputAddr, hccsBlockId));
+            RunAsyncArg arg = {src, dst, subStream_, sioPeer_};
+            args.push_back(arg);
+        }
+        kernelStageArgs_.push_back(args);
+    }
+    u32 totalSteps = (rankSize / 2) - 1;
+    {
+        // LoopStage
+        for (u32 step = 0; step < totalSteps; step++) {
+            u32 sioBlockId = (rank + 2 * (step + 3)) % rankSize;
+            u32 hccsBlockId = (rank + 2 * (step + 2)) % rankSize;
+            std::vector<RunAsyncArg> args;
+            {
+                {
+                    // mainStream
+                    DeviceMem src, dst;
+                    CHK_RET(GetMemBlock(src, sioPeer_, sioBlockId));
+                    CHK_RET(GetMemBlock(dst, opInfo_->inputAddr, sioBlockId));
+                    RunAsyncArg arg = {src, dst, mainStream_, sioPeer_};
+                    args.push_back(arg);
+                }
+                {
+                    // subStream
+                    DeviceMem src, dst;
+                    CHK_RET(GetMemBlock(src, hccsNext_, hccsBlockId));
+                    CHK_RET(GetMemBlock(dst, opInfo_->inputAddr, hccsBlockId));
+                    RunAsyncArg arg = {src, dst, subStream_, sioPeer_};
+                    args.push_back(arg);
+                }
+            }
+            kernelStageArgs_.push_back(args);
+        }
+    }
+    {
+        // finalStage
+        DeviceMem src, dst;
+        std::vector<RunAsyncArg> args;
+        CHK_RET(GetMemBlock(src, opInfo_->inputAddr, rank));
+        CHK_RET(GetMemBlock(dst, opInfo_->outputAddr));
+        RunAsyncArg arg = {src, dst, mainStream_, nullptr};
+        args.push_back(arg);
+        kernelStageArgs_.push_back(args);
+    }
+
+    // 执行Kernel
+    for (auto &args : kernelStageArgs_) {
+        CHK_RET(TransferReady());
+        for (auto &arg : args) {
+            if (arg.link == nullptr) {
+                CHK_RET(HcclD2DMemcpyAsync(  //
+                    dispatcher_,             // HcclDispatcher dispatcherPtr
+                    arg.dst,                 // DeviceMem &dst
+                    arg.src,                 // const DeviceMem &src
+                    arg.stream               // Stream &stream
+                    ));
+            } else {
+                CHK_RET(HcclReduceAsync(        //
+                    dispatcher_,                // HcclDispatcher dispatcherPtr
+                    arg.src.ptr(),              // void *src
+                    opInfo_->count,             // uint64_t count
+                    opInfo_->dataType,          // HcclDataType datatype
+                    opInfo_->reduceOp,          // HcclReduceOp reduceOp
+                    arg.stream,                 // Stream &stream
+                    arg.dst.ptr(),              // void *dst
+                    arg.link->GetRemoteRank(),  // u32 remoteUserRank
+                    arg.link->GetLinkType(),    // LinkType linkType
+                    INLINE_REDUCE_BIT           // u64 reduceAttr
+                    ));
+            }
+        }
+        CHK_RET(TransferDone());
+    }
+
+#else
+
     CHK_RET(RunInitStage(rank, rankSize));
     u32 totalSteps = (rankSize / 2) - 1;
     for (u32 step = 0; step < totalSteps; step++) {
         CHK_RET(RunLoopStage(rank, rankSize, step, totalSteps));
     }
     CHK_RET(RunFinalStage(rank, rankSize));
+
+#endif
 
     CHK_RET(LaunchTaskExtend(dispatcher_, stream_, subStreams_));
     return HCCL_SUCCESS;
