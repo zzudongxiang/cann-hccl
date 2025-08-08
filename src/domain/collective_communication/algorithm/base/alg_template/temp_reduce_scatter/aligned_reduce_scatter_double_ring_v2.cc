@@ -135,7 +135,7 @@ HcclResult AlignedReduceScatterDoubleRingv2::RunAsync(  //
                     DeviceMem src, dst;
                     CHK_RET(GetMemBlock(src, hccsNext_, hccsBlockId));
                     CHK_RET(GetMemBlock(dst, opInfo_->inputAddr, hccsBlockId));
-                    RunAsyncArg arg = {src, dst, subStream_, sioPeer_};
+                    RunAsyncArg arg = {src, dst, subStream_, hccsNext_};
                     args.push_back(arg);
                 }
             }

@@ -129,18 +129,27 @@ int HcclOpBaseReducescatterTest::hccl_op_base_test()  //主函数
                                     (HcclReduceOp)op_type, hccl_comm, stream));
     }
 
-    float time, totalTime = 0;
+    std::vector<aclrtEvent> start_events;
+    std::vector<aclrtEvent> end_events;
     for (int i = 0; i < iters; ++i) {
-        ACLCHECK(aclrtMemcpy(          //
-            (void *)send_buff,         //
-            malloc_kSize * rank_size,  //
-            (void *)host_buf,          //
-            malloc_kSize * rank_size,  //
-            ACL_MEMCPY_HOST_TO_DEVICE  //
+        aclrtEvent start_event, end_event;
+        ACLCHECK(aclrtCreateEvent(&start_event));
+        ACLCHECK(aclrtCreateEvent(&end_event));
+        start_events.push_back(start_event);
+        end_events.push_back(end_event);
+    }
+    for (int i = 0; i < iters; ++i) {
+        ACLCHECK(aclrtMemcpyAsync(      //
+            (void *)send_buff,          //
+            malloc_kSize * rank_size,   //
+            (void *)host_buf,           //
+            malloc_kSize * rank_size,   //
+            ACL_MEMCPY_HOST_TO_DEVICE,  //
+            stream                      //
             ));
-        ACLCHECK(aclrtMemset(recv_buff, malloc_kSize, 0, malloc_kSize));
+        ACLCHECK(aclrtMemsetAsync(recv_buff, malloc_kSize, 0, malloc_kSize, stream));
         ACLCHECK(HcclBarrier(hccl_comm, stream));
-        ACLCHECK(aclrtRecordEvent(start_event, stream));
+        ACLCHECK(aclrtRecordEvent(start_events[i], stream));
         HCCLCHECK(HcclReduceScatter(  //
             (void *)send_buff,        //
             (void *)recv_buff,        //
@@ -150,9 +159,12 @@ int HcclOpBaseReducescatterTest::hccl_op_base_test()  //主函数
             hccl_comm,                //
             stream                    //
             ));
-        ACLCHECK(aclrtRecordEvent(end_event, stream));
-        ACLCHECK(aclrtSynchronizeStream(stream));
-        ACLCHECK(aclrtEventElapsedTime(&time, start_event, end_event));
+        ACLCHECK(aclrtRecordEvent(end_events[i], stream));
+    }
+    float time, totalTime = 0;
+    ACLCHECK(aclrtSynchronizeStream(stream));
+    for (int i = 0; i < iters; ++i) {
+        ACLCHECK(aclrtEventElapsedTime(&time, start_events[i], end_events[i]));
         totalTime += time;
     }
 
